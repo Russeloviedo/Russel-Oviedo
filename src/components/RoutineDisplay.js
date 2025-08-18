@@ -4,8 +4,8 @@ import { calculateScore } from '../utils/helpers';
 const RoutineDisplay = ({ routine, onFinishRoutine }) => {
   const [editableRoutine, setEditableRoutine] = useState(routine || []);
   const [scores, setScores] = useState({});
-  const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
-  const [isAnimating, setIsAnimating] = useState(false);
+
+
 
   // Función para obtener URL de video según el ejercicio
   const getVideoUrl = (exerciseName) => {
@@ -36,23 +36,23 @@ const RoutineDisplay = ({ routine, onFinishRoutine }) => {
       'Press de Banca con Banda': 'https://www.youtube.com/embed/fqsTgdTPRQU',
       
       // ESPALDA - Videos únicos
-      'Dominadas': 'https://www.youtube.com/embed/amSuLWswuI0',
+      'Dominadas (Espalda)': 'https://www.youtube.com/embed/amSuLWswuI0',
       'Dominadas con Peso': 'https://www.youtube.com/embed/amSuLWswuI0',
       'Dominadas Asistidas': 'https://www.youtube.com/embed/amSuLWswuI0',
       'Dominadas con Agarre Ancho': 'https://www.youtube.com/embed/amSuLWswuI0',
       'Dominadas con Agarre Cerrado': 'https://www.youtube.com/embed/amSuLWswuI0',
-      'Remo con Barra': 'https://www.youtube.com/embed/OXH-ecu-Obw',
+      'Remo con Barra (Espalda)': 'https://www.youtube.com/embed/OXH-ecu-Obw',
       'Remo T-Bar': 'https://www.youtube.com/embed/OXH-ecu-Obw',
       'Remo con Barra T': 'https://www.youtube.com/embed/OXH-ecu-Obw',
       'Jalón al Pecho': 'https://www.youtube.com/embed/SnLxcN1x3LU',
       'Jalón al Cuello': 'https://www.youtube.com/embed/SnLxcN1x3LU',
-      'Remo con Mancuerna': 'https://www.youtube.com/embed/A1wX8qxm0Pk',
+      'Remo con Mancuerna (Espalda)': 'https://www.youtube.com/embed/A1wX8qxm0Pk',
       'Remo con Mancuerna Unilateral': 'https://www.youtube.com/embed/A1wX8qxm0Pk',
       'Remo Invertido': 'https://www.youtube.com/embed/A1wX8qxm0Pk',
-      'Peso Muerto Rumano': 'https://www.youtube.com/embed/UU6AS_iHPyI',
+      'Peso Muerto Rumano (Espalda)': 'https://www.youtube.com/embed/UU6AS_iHPyI',
       'Remo Sentado': 'https://www.youtube.com/embed/A1wX8qxm0Pk',
       'Pull-ups Asistidas': 'https://www.youtube.com/embed/amSuLWswuI0',
-      'Hiperextensiones': 'https://www.youtube.com/embed/rlFOkKnJDis',
+      'Hiperextensiones (Espalda)': 'https://www.youtube.com/embed/rlFOkKnJDis',
       'Remo con Cable': 'https://www.youtube.com/embed/A1wX8qxm0Pk',
       'Remo con Polea Baja': 'https://www.youtube.com/embed/A1wX8qxm0Pk',
       'Remo con Polea Alta': 'https://www.youtube.com/embed/A1wX8qxm0Pk',
@@ -66,12 +66,12 @@ const RoutineDisplay = ({ routine, onFinishRoutine }) => {
       'Sentadillas Frontales': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
       'Sentadillas con Mancuernas': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
       'Sentadillas Goblet': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
-      'Sentadillas Sumo': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
+      'Sentadillas Sumo (Piernas)': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
       'Sentadillas Búlgaras': 'https://www.youtube.com/embed/K-6DG1hcHzU',
       'Sentadillas con Salto': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
-      'Peso Muerto': 'https://www.youtube.com/embed/0XL4cZR2Ink',
+      'Peso Muerto (Piernas)': 'https://www.youtube.com/embed/0XL4cZR2Ink',
       'Peso Muerto Sumo': 'https://www.youtube.com/embed/0XL4cZR2Ink',
-      'Peso Muerto Rumano': 'https://www.youtube.com/embed/UU6AS_iHPyI',
+      'Peso Muerto Rumano (Piernas)': 'https://www.youtube.com/embed/UU6AS_iHPyI',
       'Peso Muerto con Mancuernas': 'https://www.youtube.com/embed/zeskttbWWx8',
       'Prensa de Piernas': 'https://www.youtube.com/embed/QQdkZqYMFTw',
       'Prensa de Piernas Inclinada': 'https://www.youtube.com/embed/QQdkZqYMFTw',
@@ -96,15 +96,15 @@ const RoutineDisplay = ({ routine, onFinishRoutine }) => {
       'Sentadillas con Kettlebell': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
       
       // GLÚTEO - Videos únicos
-      'Hip Thrust': 'https://www.youtube.com/embed/5S8SApGU_Lk',
+      'Hip Thrust (Glúteo)': 'https://www.youtube.com/embed/5S8SApGU_Lk',
       'Hip Thrust con Barra': 'https://www.youtube.com/embed/5S8SApGU_Lk',
       'Hip Thrust con Mancuernas': 'https://www.youtube.com/embed/5S8SApGU_Lk',
-      'Sentadillas Sumo': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
+      'Sentadillas Sumo (Glúteo)': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
       'Sentadillas Sumo con Barra': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
       'Patada de Glúteo': 'https://www.youtube.com/embed/jT5ht37rZFQ',
       'Patada de Glúteo con Cable': 'https://www.youtube.com/embed/jT5ht37rZFQ',
       'Patada de Glúteo con Banda': 'https://www.youtube.com/embed/jT5ht37rZFQ',
-      'Peso Muerto Rumano': 'https://www.youtube.com/embed/UU6AS_iHPyI',
+      'Peso Muerto Rumano (Glúteo)': 'https://www.youtube.com/embed/UU6AS_iHPyI',
       'Peso Muerto Rumano con Mancuernas': 'https://www.youtube.com/embed/zeskttbWWx8',
       'Abducción de Cadera': 'https://www.youtube.com/embed/fItDiXXZyZo',
       'Abducción de Cadera con Cable': 'https://www.youtube.com/embed/fItDiXXZyZo',
@@ -125,7 +125,7 @@ const RoutineDisplay = ({ routine, onFinishRoutine }) => {
       'Curl Araña': 'https://www.youtube.com/embed/TkVxNAAhycM',
       
       // HOMBRO - Videos únicos
-      'Press Militar': 'https://www.youtube.com/embed/mbIhJZ2Sbcc',
+      'Press Militar (Hombro)': 'https://www.youtube.com/embed/mbIhJZ2Sbcc',
       'Elevaciones Laterales': 'https://www.youtube.com/embed/ItBASjwB_Wo',
       'Elevaciones Frontales': 'https://www.youtube.com/embed/O0n4ITO_288',
       'Remo al Mentón': 'https://www.youtube.com/embed/Vl-93Ol2xdg',
@@ -138,19 +138,19 @@ const RoutineDisplay = ({ routine, onFinishRoutine }) => {
       'Press declinado': 'https://www.youtube.com/embed/2uWdrii0ZG8',
       'Cruce de poleas': 'https://www.youtube.com/embed/tpf4FMZT-jg',
       'Flexiones': 'https://www.youtube.com/embed/2ZSq1BRYwAI',
-      'Dominadas': 'https://www.youtube.com/embed/amSuLWswuI0',
-      'Remo con barra': 'https://www.youtube.com/embed/OXH-ecu-Obw',
+      'Dominadas (Compatibilidad)': 'https://www.youtube.com/embed/amSuLWswuI0',
+      'Remo con barra (Compatibilidad)': 'https://www.youtube.com/embed/OXH-ecu-Obw',
       'Jalón al pecho': 'https://www.youtube.com/embed/SnLxcN1x3LU',
-      'Remo con mancuerna': 'https://www.youtube.com/embed/A1wX8qxm0Pk',
+      'Remo con mancuerna (Compatibilidad)': 'https://www.youtube.com/embed/A1wX8qxm0Pk',
       'Peso muerto rumano': 'https://www.youtube.com/embed/UU6AS_iHPyI',
-      'Hiperextensiones': 'https://www.youtube.com/embed/rlFOkKnJDis',
+      'Hiperextensiones (Compatibilidad)': 'https://www.youtube.com/embed/rlFOkKnJDis',
       'Sentadilla': 'https://www.youtube.com/embed/Bg-cs9JJmfo',
-      'Peso muerto': 'https://www.youtube.com/embed/0XL4cZR2Ink',
+      'Peso muerto (Compatibilidad)': 'https://www.youtube.com/embed/0XL4cZR2Ink',
       'Prensa de piernas': 'https://www.youtube.com/embed/QQdkZqYMFTw',
       'Extensiones de cuádriceps': 'https://www.youtube.com/embed/2Hg2nb1lrHA',
       'Curl femoral': 'https://www.youtube.com/embed/VEAv16_YIF0',
       'Elevación de talones': 'https://www.youtube.com/embed/U_Bw3t2ARdM',
-      'Hip Thrust': 'https://www.youtube.com/embed/5S8SApGU_Lk',
+      'Hip Thrust (Compatibilidad)': 'https://www.youtube.com/embed/5S8SApGU_Lk',
       'Patada de glúteo en máquina': 'https://www.youtube.com/embed/jT5ht37rZFQ',
       'Sentadilla búlgara': 'https://www.youtube.com/embed/K-6DG1hcHzU',
       'Peso muerto rumano con mancuernas': 'https://www.youtube.com/embed/zeskttbWWx8',
@@ -165,7 +165,7 @@ const RoutineDisplay = ({ routine, onFinishRoutine }) => {
       'Curl concentrado': 'https://www.youtube.com/embed/8B0mY3gknoc',
       'Curl predicador': 'https://www.youtube.com/embed/ssjN2NJgX2A',
       'Curl araña': 'https://www.youtube.com/embed/TkVxNAAhycM',
-      'Press militar': 'https://www.youtube.com/embed/mbIhJZ2Sbcc',
+      'Press militar (Compatibilidad)': 'https://www.youtube.com/embed/mbIhJZ2Sbcc',
       'Elevaciones laterales': 'https://www.youtube.com/embed/ItBASjwB_Wo',
       'Elevaciones frontales': 'https://www.youtube.com/embed/O0n4ITO_288',
       'Remo al mentón': 'https://www.youtube.com/embed/Vl-93Ol2xdg',
@@ -305,33 +305,7 @@ const RoutineDisplay = ({ routine, onFinishRoutine }) => {
     onFinishRoutine(editableRoutine, overallScore, muscleScores);
   };
 
-  const nextExercise = () => {
-    if (currentExerciseIndex < allExercises.length - 1) {
-      setIsAnimating(true);
-      setTimeout(() => {
-        setCurrentExerciseIndex(currentExerciseIndex + 1);
-        setIsAnimating(false);
-      }, 150);
-    }
-  };
 
-  const prevExercise = () => {
-    if (currentExerciseIndex > 0) {
-      setIsAnimating(true);
-      setTimeout(() => {
-        setCurrentExerciseIndex(currentExerciseIndex - 1);
-        setIsAnimating(false);
-      }, 150);
-    }
-  };
-
-  const goToExercise = (index) => {
-    setIsAnimating(true);
-    setTimeout(() => {
-      setCurrentExerciseIndex(index);
-      setIsAnimating(false);
-    }, 150);
-  };
 
   if (!editableRoutine || editableRoutine.length === 0) {
     return (
@@ -350,8 +324,7 @@ const RoutineDisplay = ({ routine, onFinishRoutine }) => {
 
 
 
-  const currentExercise = allExercises[currentExerciseIndex];
-  const progressPercentage = Math.round(((currentExerciseIndex + 1) / allExercises.length) * 100);
+
 
   return (
     <div className="min-h-screen bg-gray-50 p-4">

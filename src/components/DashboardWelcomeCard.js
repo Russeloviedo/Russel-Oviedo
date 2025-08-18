@@ -43,10 +43,19 @@ const DashboardWelcomeCard = ({ userName, userData, onStartRoutine, onNavigate }
         </button>
         <button
           onClick={() => onNavigate('customize')}
-          className="bg-transparent border-2 border-white text-white py-3 px-8 rounded-full font-bold text-lg shadow-md hover:bg-white hover:text-blue-600 transition-all transform hover:scale-105"
+          className="bg-transparent border-2 border-white text-white py-3 px-8 rounded-full font-bold text-lg shadow-md hover:bg-white hover:text-blue-600 transition-all transform hover:scale-105 mb-4"
         >
           Personalizar Entrenamiento
         </button>
+        
+        {/* Botón del Corrector de Ejercicios */}
+        <button
+          onClick={() => window.open('https://correccionposturasgymhunter.web.app/', '_blank')}
+          className="bg-gradient-to-r from-orange-500 to-red-500 text-white py-3 px-8 rounded-full font-bold text-lg shadow-md hover:from-orange-600 hover:to-red-600 transition-all transform hover:scale-105 mb-4"
+        >
+          🎯 Corrector de Posturas
+        </button>
+
       </div>
 
       {showQuote && (

@@ -1,468 +1,330 @@
 import React, { useState, useEffect } from 'react';
-import { subscribeToAllAppointments } from '../services/appointmentService';
-import * as XLSX from 'xlsx';
-import { saveAs } from 'file-saver';
+import { getAllCalendarAppointments, syncLocalAppointmentsWithSupabase } from '../services/calendarAppointmentService';
 
-const AllAppointmentsTable = ({ isDarkMode }) => {
-  const [allAppointments, setAllAppointments] = useState([]);
+const AllAppointmentsTable = ({ onClose, isDarkMode }) => {
+  const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filterEmployeeNumber, setFilterEmployeeNumber] = useState('');
-  const [filterName, setFilterName] = useState('');
-  const [sortOrder, setSortOrder] = useState('asc');
-  const [selectedWeek, setSelectedWeek] = useState(null); // Semana seleccionada
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortOrder, setSortOrder] = useState('asc'); // 'asc' o 'desc'
+  const [syncStatus, setSyncStatus] = useState('idle'); // 'idle', 'syncing', 'success', 'error'
+  const [supabaseStatus, setSupabaseStatus] = useState('checking');
 
-  const daysOfWeek = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-
-  // Función para alternar el orden de clasificación por número de empleado
-  const toggleSortOrder = () => {
-    setSortOrder(prevOrder => prevOrder === 'asc' ? 'desc' : 'asc');
+  // Cargar citas del localStorage
+  const loadAppointments = async () => {
+    try {
+      setLoading(true);
+      console.log('📖 Cargando citas del calendario...');
+      
+      const result = await getAllCalendarAppointments();
+      
+      if (result.success) {
+        setAppointments(result.appointments);
+        setSupabaseStatus(result.source === 'supabase+local' ? 'connected' : 'disconnected');
+        console.log(`✅ Citas cargadas: ${result.appointments.length} total, ${result.supabaseCount} de Supabase, ${result.localCount} locales`);
+      } else {
+        console.error('❌ Error cargando citas:', result.error);
+        setAppointments([]);
+        setSupabaseStatus('disconnected');
+      }
+    } catch (error) {
+      console.error('❌ Error en carga de citas:', error);
+      setAppointments([]);
+      setSupabaseStatus('disconnected');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Suscribirse a cambios en tiempo real de todas las citas
+  // Función para sincronizar citas locales con Supabase
+  const handleSyncAppointments = async () => {
+    try {
+      setSyncStatus('syncing');
+      console.log('🔄 Iniciando sincronización...');
+      
+      const result = await syncLocalAppointmentsWithSupabase();
+      
+      if (result.success) {
+        setSyncStatus('success');
+        console.log(`✅ Sincronización completada: ${result.synced}/${result.total} citas sincronizadas`);
+        
+        // Recargar citas después de la sincronización
+        setTimeout(() => {
+          loadAppointments();
+          setSyncStatus('idle');
+        }, 2000);
+      } else {
+        setSyncStatus('error');
+        console.error('❌ Error en sincronización:', result.error);
+        
+        setTimeout(() => {
+          setSyncStatus('idle');
+        }, 3000);
+      }
+    } catch (error) {
+      console.error('❌ Error en sincronización:', error);
+      setSyncStatus('error');
+      
+      setTimeout(() => {
+        setSyncStatus('idle');
+      }, 3000);
+    }
+  };
+
+  // Escuchar cambios en localStorage
   useEffect(() => {
-    console.log('Iniciando suscripción a todas las citas...');
-    const unsubscribe = subscribeToAllAppointments((appointments) => {
-      console.log('Citas recibidas de Firebase:', appointments.length);
-      console.log('Primeras 3 citas:', appointments.slice(0, 3));
-      
-      // Verificar que las citas tienen la estructura correcta
-      const validAppointments = appointments.filter(appt => 
-        appt.employeeNumber && appt.fullName && appt.day && appt.time
-      );
-      
-      console.log('Citas válidas:', validAppointments.length);
-      setAllAppointments(validAppointments);
-      setLoading(false);
-    });
+    loadAppointments();
+
+    // Escuchar cambios en localStorage
+    const handleStorageChange = () => {
+      loadAppointments();
+    };
     
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('localStorageChange', handleStorageChange);
+
     return () => {
-      console.log('Desuscribiendo de Firebase...');
-      unsubscribe();
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('localStorageChange', handleStorageChange);
     };
   }, []);
 
-  // Función para obtener citas del localStorage como respaldo (solo para compatibilidad)
-  const getLocalStorageAppointments = () => {
-    try {
-      const storedAppointments = JSON.parse(localStorage.getItem('appointments')) || [];
-      return storedAppointments;
-    } catch (error) {
-      console.error('Error al leer citas del localStorage:', error);
-      return [];
-    }
-  };
-
-  // Función para calcular la semana de una fecha (domingo a sábado)
-  const getWeekOfDate = (date) => {
-    const targetDate = new Date(date);
-    const startDate = new Date(2025, 6, 27); // Domingo 27 de julio
+  const handleSortOrderChange = () => {
+    const newOrder = sortOrder === 'asc' ? 'desc' : 'asc';
+    setSortOrder(newOrder);
     
-    // Calcular cuántas semanas han pasado desde el domingo 27 de julio
-    const timeDiff = targetDate.getTime() - startDate.getTime();
-    const daysDiff = Math.floor(timeDiff / (1000 * 3600 * 24));
-    const weeksPassed = Math.floor(daysDiff / 7);
-    
-    // Calcular el domingo de la semana de la fecha
-    const weekSunday = new Date(startDate);
-    weekSunday.setDate(startDate.getDate() + (weeksPassed * 7));
-    
-    // Calcular el sábado de la semana
-    const weekSaturday = new Date(weekSunday);
-    weekSaturday.setDate(weekSunday.getDate() + 6);
-    
-    return {
-      weekStart: weekSunday,
-      weekEnd: weekSaturday,
-      weekNumber: weeksPassed
-    };
-  };
-
-  // Función para agrupar citas por semana
-  const groupAppointmentsByWeek = (appointments) => {
-    const weekGroups = {};
-    
-    appointments.forEach(appointment => {
-      // Usar la fecha de la cita o la fecha de creación
-      let appointmentDate;
-      if (appointment.fullDate) {
-        appointmentDate = new Date(appointment.fullDate);
-      } else if (appointment.date) {
-        appointmentDate = new Date(appointment.date);
-      } else {
-        appointmentDate = new Date(); // Fecha actual como fallback
-      }
-      
-      const weekInfo = getWeekOfDate(appointmentDate);
-      const weekKey = `${weekInfo.weekStart.toISOString().split('T')[0]}_${weekInfo.weekEnd.toISOString().split('T')[0]}`;
-      
-      if (!weekGroups[weekKey]) {
-        weekGroups[weekKey] = {
-          weekStart: weekInfo.weekStart,
-          weekEnd: weekInfo.weekEnd,
-          weekNumber: weekInfo.weekNumber,
-          appointments: []
-        };
-      }
-      
-      weekGroups[weekKey].appointments.push(appointment);
-    });
-    
-    return weekGroups;
-  };
-
-  // Función para generar el label de la semana
-  const getWeekLabel = (weekStart, weekEnd) => {
-    const startStr = weekStart.toLocaleDateString('es-ES', {
-      day: 'numeric',
-      month: 'long'
-    });
-    const endStr = weekEnd.toLocaleDateString('es-ES', {
-      day: 'numeric',
-      month: 'long'
-    });
-    
-    return `Semana del ${startStr} al ${endStr}`;
-  };
-
-  // Combinar citas de Firebase y localStorage (Firebase tiene prioridad)
-  useEffect(() => {
-    const combineAppointments = () => {
-      // Obtener citas de localStorage solo como respaldo
-      const localAppointments = getLocalStorageAppointments();
-      
-      // Firebase tiene prioridad, localStorage solo como respaldo para citas muy antiguas
-      const combinedAppointments = [...allAppointments, ...localAppointments];
-      
-      // Eliminar duplicados basándose en employeeNumber, day y time
-      // Firebase tiene prioridad sobre localStorage
-      const uniqueAppointments = combinedAppointments.filter((appointment, index, self) => {
-        const firstIndex = self.findIndex(a => 
-          a.employeeNumber === appointment.employeeNumber && 
-          a.day === appointment.day && 
-          a.time === appointment.time
-        );
-        // Si es de Firebase (tiene id), tiene prioridad
-        if (appointment.id) {
-          return index === firstIndex;
-        }
-        // Si es de localStorage, solo incluir si no hay una versión de Firebase
-        return index === firstIndex && !self.some(a => 
-          a.id && a.employeeNumber === appointment.employeeNumber && 
-          a.day === appointment.day && 
-          a.time === appointment.time
-        );
-      });
-      
-      setAllAppointments(uniqueAppointments);
-    };
-
-    combineAppointments();
-  }, [allAppointments]);
-
-  // Agrupar citas por semana
-  const weekGroups = groupAppointmentsByWeek(allAppointments);
-  
-  // Ordenar las semanas por fecha (más reciente primero)
-  const sortedWeekKeys = Object.keys(weekGroups).sort((a, b) => {
-    const weekA = weekGroups[a];
-    const weekB = weekGroups[b];
-    return weekB.weekNumber - weekA.weekNumber;
-  });
-
-  // Filtrar citas por semana seleccionada
-  const filteredAppointments = selectedWeek 
-    ? weekGroups[selectedWeek]?.appointments || []
-    : allAppointments;
-
-  // Función para obtener la fecha de agendamiento (cuándo se creó la cita)
-  const getAppointmentDate = (appointments) => {
-    if (!appointments || appointments.length === 0) return '-';
-    const schedulingDates = [];
-    appointments.forEach(appt => {
-      if (appt.date) {
-        schedulingDates.push(appt.date);
-      } else if (appt.createdAt) {
-        try {
-          const createdDate = new Date(appt.createdAt);
-          if (!isNaN(createdDate.getTime())) {
-            schedulingDates.push(createdDate.toLocaleDateString('es-ES', {
-              day: '2-digit',
-              month: '2-digit',
-              year: 'numeric'
-            }));
-          }
-        } catch {}
-      } else if (appt.timestamp) {
-        try {
-          const timestampDate = new Date(appt.timestamp);
-          if (!isNaN(timestampDate.getTime())) {
-            schedulingDates.push(timestampDate.toLocaleDateString('es-ES', {
-              day: '2-digit',
-              month: '2-digit',
-              year: 'numeric'
-            }));
-          }
-        } catch {}
-      } else if (appt.id) {
-        try {
-          if (appt.id.length > 20) {
-            const timestampStr = appt.id.slice(-10);
-            const timestamp = parseInt(timestampStr, 16);
-            if (!isNaN(timestamp)) {
-              const inferredDate = new Date(timestamp * 1000);
-              if (!isNaN(inferredDate.getTime())) {
-                const formattedDate = inferredDate.toLocaleDateString('es-ES', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  year: 'numeric'
-                });
-                schedulingDates.push(formattedDate);
-              }
-            }
-          }
-        } catch {}
-      }
-    });
-    if (schedulingDates.length === 0) {
-      return new Date().toLocaleDateString('es-ES', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-      });
-    }
-    try {
-      const parsedDates = schedulingDates.map(d => new Date(d)).filter(d => !isNaN(d.getTime()));
-      if (parsedDates.length === 0) {
-        return new Date().toLocaleDateString('es-ES', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric'
-        });
-      }
-      const latestDate = new Date(Math.max(...parsedDates));
-      return latestDate.toLocaleDateString('es-ES', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-      });
-    } catch {
-      return new Date().toLocaleDateString('es-ES', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-      });
-    }
-  };
-
-  // Agrupar citas filtradas por empleado
-  const groupedAppointments = filteredAppointments.reduce((acc, appt) => {
-    const employeeKey = `${appt.employeeNumber}-${appt.fullName}`;
-    if (!acc[employeeKey]) {
-      acc[employeeKey] = {
-        employeeNumber: appt.employeeNumber,
-        fullName: appt.fullName,
-        appointments: [],
-        days: {}
-      };
-    }
-    acc[employeeKey].appointments.push(appt);
-    acc[employeeKey].days[appt.day] = appt.time;
-    return acc;
-  }, {});
-
-  // Convertir a array y ordenar por número de empleado
-  const employeeRows = Object.values(groupedAppointments)
-    .filter(employee => {
-      const matchesEmployee = filterEmployeeNumber ? 
-        employee.employeeNumber.includes(filterEmployeeNumber) : true;
-      const matchesName = filterName ? 
-        employee.fullName.toLowerCase().includes(filterName.toLowerCase()) : true;
-      return matchesEmployee && matchesName;
-    })
-    .sort((a, b) => {
+    // Reordenar las citas
+    const sortedAppointments = [...appointments].sort((a, b) => {
       const numA = parseInt(a.employeeNumber) || 0;
       const numB = parseInt(b.employeeNumber) || 0;
-      return sortOrder === 'asc' ? numA - numB : numB - numA;
+      return newOrder === 'asc' ? numA - numB : numB - numA;
     });
-
-  // Función para exportar la tabla a Excel
-  const handleExportExcel = () => {
-    const headers = [
-      'Fecha de Agendamiento',
-      'Número de Empleado',
-      'Nombre',
-      ...daysOfWeek
-    ];
-    const data = employeeRows.map(employee => [
-      getAppointmentDate(employee.appointments),
-      employee.employeeNumber,
-      employee.fullName,
-      ...daysOfWeek.map(day => employee.days[day] || '-')
-    ]);
-    const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Citas');
-    const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    const blob = new Blob([excelBuffer], { type: 'application/octet-stream' });
-    saveAs(blob, 'citas_agendadas.xlsx');
+    
+    setAppointments(sortedAppointments);
   };
 
-  if (loading) {
+  // Procesar citas para mostrar en la tabla
+  const processedAppointments = appointments.reduce((acc, appointment) => {
+    const employeeNumber = appointment.employee_number || appointment.employeeNumber;
+    const employeeName = appointment.employee_name || appointment.fullName;
+    const dayName = appointment.day_name || appointment.day;
+    const timeSlot = appointment.time_slot || appointment.time;
+    
+    if (!acc[employeeNumber]) {
+      acc[employeeNumber] = {
+        employeeNumber,
+        fullName: employeeName,
+        appointments: {
+          domingo: [],
+          lunes: [],
+          martes: [],
+          miércoles: [],
+          jueves: [],
+          viernes: [],
+          sábado: []
+        }
+      };
+    }
+    
+    // Mapear días en español
+    const dayMapping = {
+      'domingo': 'domingo',
+      'lunes': 'lunes',
+      'martes': 'martes',
+      'miércoles': 'miércoles',
+      'jueves': 'jueves',
+      'viernes': 'viernes',
+      'sábado': 'sábado'
+    };
+    
+    const mappedDay = dayMapping[dayName.toLowerCase()];
+    if (mappedDay && timeSlot) {
+      acc[employeeNumber].appointments[mappedDay].push({
+        time: timeSlot,
+        date: appointment.day_date || appointment.date,
+        id: appointment.id
+      });
+    }
+    
+      return acc;
+    }, {});
+
+  // Convertir a array y ordenar
+  const sortedAppointments = Object.values(processedAppointments).sort((a, b) => {
+        const numA = parseInt(a.employeeNumber) || 0;
+        const numB = parseInt(b.employeeNumber) || 0;
+        return sortOrder === 'asc' ? numA - numB : numB - numA;
+      });
+
+  // Filtrar por término de búsqueda
+  const filteredAppointments = sortedAppointments.filter(appointment => {
+    const searchText = searchTerm.toLowerCase();
     return (
-      <div className={`p-6 rounded-2xl shadow-lg max-w-2xl mx-auto mt-8 animate-slide-in ${isDarkMode ? 'glass-effect-dark text-white' : 'glass-effect text-gray-800'}`}>
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p>Cargando citas...</p>
-        </div>
-      </div>
+      appointment.employeeNumber.toString().includes(searchText) ||
+      appointment.fullName.toLowerCase().includes(searchText)
     );
-  }
+  });
+
+
 
   return (
-    <div className={`p-6 rounded-2xl shadow-lg max-w-full mx-auto mt-8 overflow-x-auto animate-slide-in ${isDarkMode ? 'glass-effect-dark text-white' : 'glass-effect text-gray-800'}`}>
-      <h2 className="text-2xl font-semibold mb-6 text-center">Todas las Citas Agendadas</h2>
-      
-      {/* Información de sincronización */}
-      <div className={`mb-4 p-3 rounded-lg text-center text-sm ${isDarkMode ? 'bg-blue-900/50 text-blue-200' : 'bg-blue-100 text-blue-800'}`}>
-        <p>🔄 Sincronizado en tiempo real con todos los dispositivos</p>
-        <p>📊 Mostrando {allAppointments.length} citas de todos los usuarios</p>
-        {loading && <p>⏳ Cargando citas...</p>}
-      </div>
-      
-      {/* Botones de semanas */}
-      <div className="mb-4 flex flex-wrap gap-3 justify-center">
-        {sortedWeekKeys.map((weekKey, idx) => (
-          <button
-            key={weekKey}
-            onClick={() => setSelectedWeek(weekKey)}
-            className={`px-4 py-2 rounded-lg font-semibold transition-all duration-200 shadow-md hover:shadow-lg border-2 ${
-              selectedWeek === weekKey
-                ? isDarkMode
-                  ? 'bg-green-600 border-green-700 text-white'
-                  : 'bg-green-500 border-green-600 text-white'
-                : isDarkMode
-                  ? 'bg-gray-700 border-gray-500 text-white'
-                  : 'bg-gray-100 border-gray-300 text-gray-800'
-            }`}
-          >
-            {getWeekLabel(weekGroups[weekKey].weekStart, weekGroups[weekKey].weekEnd)}
-            <span className="ml-2 text-xs">
-              ({weekGroups[weekKey].appointments.length} citas)
+    <div 
+      className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[9999] p-4" 
+      onClick={onClose}
+    >
+      <div 
+        className={`max-w-7xl w-full max-h-[95vh] overflow-y-auto p-6 rounded-2xl shadow-2xl animate-slide-in transform transition-all duration-300 ${
+          isDarkMode ? 'glass-effect-dark text-white' : 'glass-effect text-gray-800'
+        }`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header con estadísticas */}
+        <div className="mb-6">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+              <h2 className="text-2xl font-bold mb-2">📊 Tabla de Todas las Citas</h2>
+              <div className="flex flex-wrap gap-4 text-sm">
+                <span className="flex items-center gap-2">
+                  👥 <strong>{filteredAppointments.length}</strong> empleados
+                </span>
+                <span className="flex items-center gap-2">
+                  📅 <strong>{appointments.length}</strong> citas totales
+                </span>
+                <span className="flex items-center gap-2">
+                  🔢 <strong>{Math.max(...filteredAppointments.map(a => parseInt(a.employeeNumber) || 0), 0)}</strong> número más alto
+                </span>
+                <span className="flex items-center gap-2">
+                  🔢 <strong>{Math.min(...filteredAppointments.map(a => parseInt(a.employeeNumber) || 0), 999999)}</strong> número más bajo
             </span>
-          </button>
-        ))}
-        {selectedWeek && (
-          <button
-            onClick={() => setSelectedWeek(null)}
-            className={`px-4 py-2 rounded-lg font-semibold transition-all duration-200 shadow-md hover:shadow-lg border-2 ${
-              isDarkMode
-                ? 'bg-red-600 border-red-700 text-white'
-                : 'bg-red-500 border-red-600 text-white'
-            }`}
-          >
-            Mostrar Todas ({allAppointments.length} citas)
-          </button>
-        )}
+              </div>
       </div>
 
-      {/* Botón de ordenamiento y exportar */}
-      <div className="mb-4 flex flex-col sm:flex-row justify-center gap-4">
+            {/* Botón de sincronización */}
+            <div className="flex flex-col items-end gap-2">
         <button
-          onClick={toggleSortOrder}
-          className={`px-6 py-3 rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg ${
-            isDarkMode 
-              ? 'bg-blue-600 hover:bg-blue-700 text-white' 
+                onClick={handleSyncAppointments}
+                disabled={syncStatus === 'syncing'}
+                className={`px-4 py-2 rounded-lg font-semibold transition-colors duration-200 ${
+                  syncStatus === 'syncing' 
+                    ? 'bg-gray-400 cursor-not-allowed' 
               : 'bg-blue-500 hover:bg-blue-600 text-white'
-          }`}
-        >
-          <span>Ordenar por No. Empleado</span>
-          <span className="text-lg">
-            {sortOrder === 'asc' ? '↑' : '↓'}
+                } shadow-md`}
+              >
+                {syncStatus === 'syncing' ? '🔄 Sincronizando...' : '🔄 Sincronizar'}
+              </button>
+              
+              {/* Indicador de estado de Supabase */}
+              <div className="flex items-center gap-2 text-xs">
+                <span className={`w-2 h-2 rounded-full ${
+                  supabaseStatus === 'connected' ? 'bg-green-500' : 
+                  supabaseStatus === 'checking' ? 'bg-yellow-500' : 'bg-red-500'
+                }`}></span>
+                <span className={
+                  supabaseStatus === 'connected' ? 'text-green-600 dark:text-green-400' :
+                  supabaseStatus === 'checking' ? 'text-yellow-600 dark:text-yellow-400' :
+                  'text-red-600 dark:text-red-400'
+                }>
+                  {supabaseStatus === 'connected' ? '🌐 Conectado' :
+                   supabaseStatus === 'checking' ? '⏳ Verificando...' :
+                   '🔌 Offline'}
           </span>
-        </button>
-        <button
-          onClick={handleExportExcel}
-          className={`px-6 py-3 rounded-lg font-semibold transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg ${
-            isDarkMode 
-              ? 'bg-green-600 hover:bg-green-700 text-white' 
-              : 'bg-green-500 hover:bg-green-600 text-white'
-          }`}
-        >
-          <span>Descargar Excel</span>
-          <span className="text-lg">📥</span>
-        </button>
+              </div>
+            </div>
+          </div>
       </div>
       
-      <p className="text-center text-sm mb-4 opacity-70">
-        📊 Tabla ordenada por número de empleado ({sortOrder === 'asc' ? 'ascendente' : 'descendente'})
-      </p>
-      
-      {/* Filtros */}
-      <div className="mb-6 flex flex-col sm:flex-row gap-4">
+        {/* Controles de filtro y ordenamiento */}
+        <div className="flex flex-col sm:flex-row gap-4 mb-6 p-4 bg-white/10 rounded-lg">
+          {/* Filtro de búsqueda */}
+          <div className="flex-1">
+            <label className="block text-sm font-medium mb-2">
+              🔍 Buscar por número o nombre:
+            </label>
         <input
           type="text"
-          placeholder="Filtrar por No. Empleado"
-          value={filterEmployeeNumber}
-          onChange={(e) => setFilterEmployeeNumber(e.target.value)}
-          className={`w-full sm:flex-grow px-4 py-2 border rounded-lg shadow-sm focus:outline-none focus:ring-2 transition ${
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar empleado..."
+              className={`w-full px-3 py-2 rounded-lg border-2 transition-colors ${
             isDarkMode 
-              ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-400' 
-              : 'bg-gray-50 border-gray-300 text-gray-800 focus:ring-blue-500'
-          }`}
-        />
-        <input
-          type="text"
-          placeholder="Filtrar por Nombre"
-          value={filterName}
-          onChange={(e) => setFilterName(e.target.value)}
-          className={`w-full sm:flex-grow px-4 py-2 border rounded-lg shadow-sm focus:outline-none focus:ring-2 transition ${
-            isDarkMode 
-              ? 'bg-gray-700 border-gray-600 text-white focus:ring-blue-400' 
-              : 'bg-gray-50 border-gray-300 text-gray-800 focus:ring-blue-500'
-          }`}
+                  ? 'bg-white/20 border-white/30 text-white placeholder-white/50 focus:border-blue-400' 
+                  : 'bg-white/80 border-gray-300 text-gray-800 placeholder-gray-500 focus:border-blue-500'
+              } focus:outline-none`}
         />
       </div>
 
-      {/* Tabla */}
-      {employeeRows.length > 0 ? (
+          {/* Ordenamiento */}
+          <div className="flex flex-col sm:flex-row gap-2">
+            <label className="block text-sm font-medium mb-2">
+              📈 Ordenar por número:
+            </label>
+            <button
+              onClick={handleSortOrderChange}
+              className={`px-4 py-2 rounded-lg font-semibold transition-colors duration-200 ${
+                sortOrder === 'asc'
+                  ? 'bg-green-500 text-white hover:bg-green-600'
+                  : 'bg-red-500 text-white hover:bg-red-600'
+              } shadow-md`}
+            >
+              {sortOrder === 'asc' ? '⬆️ Menor a Mayor' : '⬇️ Mayor a Menor'}
+            </button>
+          </div>
+        </div>
+
+        {/* Contenido principal */}
+        <div className="flex-1 overflow-auto">
+          {/* Indicador de carga */}
+          {loading && (
+            <div className="flex items-center justify-center py-8">
+              <div className="text-center">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-2"></div>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Cargando citas...</p>
+              </div>
+            </div>
+          )}
+
+          {/* Tabla de citas */}
+          {!loading && filteredAppointments.length > 0 && (
         <div className="overflow-x-auto">
-          <table className={`min-w-full border rounded-lg overflow-hidden ${isDarkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-            <thead className={`${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'}`}>
-              <tr>
-                <th className={`py-3 px-4 text-left text-sm font-medium uppercase tracking-wider border-b ${isDarkMode ? 'border-gray-600 text-gray-300' : 'border-gray-200 text-gray-600'} sticky left-0 ${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'} z-10`}>
-                  Fecha de Agendamiento
-                </th>
-                <th className={`py-3 px-4 text-left text-sm font-medium uppercase tracking-wider border-b ${isDarkMode ? 'border-gray-600 text-gray-300' : 'border-gray-200 text-gray-600'} sticky left-32 ${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'} z-10`}>
-                  Número de Empleado
-                </th>
-                <th className={`py-3 px-4 text-left text-sm font-medium uppercase tracking-wider border-b ${isDarkMode ? 'border-gray-600 text-gray-300' : 'border-gray-200 text-gray-600'} sticky left-56 ${isDarkMode ? 'bg-gray-700' : 'bg-gray-100'} z-10`}>
-                  Nombre
-                </th>
-                {daysOfWeek.map((day) => (
-                  <th
-                    key={day}
-                    className={`py-3 px-4 text-left text-sm font-medium uppercase tracking-wider border-b ${isDarkMode ? 'border-gray-600 text-gray-300' : 'border-gray-200 text-gray-600'}`}
-                  >
-                    {day}
-                  </th>
-                ))}
+              <table className="w-full min-w-full">
+                <thead className="sticky top-0 z-10">
+                  <tr className={`border-b-2 ${
+                    isDarkMode ? 'border-gray-600 bg-gray-800/50' : 'border-gray-300 bg-gray-50'
+                  }`}>
+                    <th className="px-4 py-3 text-left font-semibold">Número de Empleado</th>
+                    <th className="px-4 py-3 text-left font-semibold">Nombre</th>
+                    <th className="px-4 py-3 text-center font-semibold">Domingo</th>
+                    <th className="px-4 py-3 text-center font-semibold">Lunes</th>
+                    <th className="px-4 py-3 text-center font-semibold">Martes</th>
+                    <th className="px-4 py-3 text-center font-semibold">Miércoles</th>
+                    <th className="px-4 py-3 text-center font-semibold">Jueves</th>
+                    <th className="px-4 py-3 text-center font-semibold">Viernes</th>
+                    <th className="px-4 py-3 text-center font-semibold">Sábado</th>
               </tr>
             </thead>
-            <tbody className={`divide-y ${isDarkMode ? 'divide-gray-700' : 'divide-gray-200'}`}>
-              {employeeRows.map((employee, index) => (
-                <tr key={index} className={`${isDarkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-50'} transition-colors duration-200`}>
-                  <td className={`py-3 px-4 whitespace-nowrap text-sm ${isDarkMode ? 'text-white' : 'text-gray-800'} sticky left-0 ${isDarkMode ? 'bg-gray-800' : 'bg-white'} z-10`}>
-                    {getAppointmentDate(employee.appointments)}
-                  </td>
-                  <td className={`py-3 px-4 whitespace-nowrap text-sm font-medium ${isDarkMode ? 'text-white' : 'text-gray-800'} sticky left-32 ${isDarkMode ? 'bg-gray-800' : 'bg-white'} z-10`}>
-                    {employee.employeeNumber}
-                  </td>
-                  <td className={`py-3 px-4 whitespace-nowrap text-sm ${isDarkMode ? 'text-white' : 'text-gray-800'} sticky left-56 ${isDarkMode ? 'bg-gray-800' : 'bg-white'} z-10`}>
-                    {employee.fullName}
-                  </td>
-                  {daysOfWeek.map((day) => (
-                    <td key={day} className={`py-3 px-4 whitespace-nowrap text-sm ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>
-                      {employee.days[day] || '-'}
+                <tbody>
+                  {filteredAppointments.map((employee) => (
+                    <tr key={employee.employeeNumber} className={`border-b ${
+                      isDarkMode ? 'border-gray-700 hover:bg-gray-800/50' : 'border-gray-200 hover:bg-gray-50'
+                    } transition-colors duration-150`}>
+                      <td className="px-4 py-3 font-mono font-semibold">{employee.employeeNumber}</td>
+                      <td className="px-4 py-3 font-medium">{employee.fullName}</td>
+                      {['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'].map(day => (
+                        <td key={day} className="px-2 py-3 text-center">
+                          {employee.appointments[day].length > 0 ? (
+                            <div className="space-y-1">
+                              {employee.appointments[day].map((appointment, apptIndex) => (
+                                <div key={apptIndex} className={`text-xs px-2 py-1 rounded ${
+                                  isDarkMode 
+                                    ? 'bg-blue-900/30 text-blue-200 border border-blue-700/30' 
+                                    : 'bg-blue-100 text-blue-800 border border-blue-200'
+                                }`}>
+                                  {appointment.time}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-gray-400 dark:text-gray-500">-</span>
+                          )}
                     </td>
                   ))}
                 </tr>
@@ -470,27 +332,65 @@ const AllAppointmentsTable = ({ isDarkMode }) => {
             </tbody>
           </table>
         </div>
-      ) : (
-        <div className="text-center py-8">
-          <p className="text-lg mb-2">No se encontraron citas</p>
-          <p className="text-sm opacity-70">
-            {filterEmployeeNumber || filterName 
-              ? 'Intenta ajustar los filtros de búsqueda' 
-              : 'No hay citas agendadas en el sistema'
-            }
-          </p>
+          )}
+
+          {/* Estado vacío */}
+          {!loading && filteredAppointments.length === 0 && (
+            <div className="text-center py-12">
+              <div className="text-4xl mb-4">📝</div>
+              <p className="text-gray-500 dark:text-gray-400 italic mb-2">
+                {searchTerm ? 'No se encontraron empleados con ese criterio' : 'No hay citas programadas'}
+              </p>
+              <p className="text-xs text-gray-400 dark:text-gray-500">
+                {searchTerm ? 'Intenta con otro término de búsqueda' : 'Las citas aparecerán aquí una vez que se programen'}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Estadísticas */}
+        {filteredAppointments.length > 0 && (
+          <div className="mt-6 p-4 bg-white/10 rounded-lg">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+              <div>
+                <div className="text-2xl font-bold text-blue-500">
+                  {filteredAppointments.length}
+                </div>
+                <div className="text-sm opacity-75">Total Empleados</div>
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-green-500">
+                  {filteredAppointments.reduce((total, emp) => 
+                    total + Object.values(emp.appointments).flat().length, 0
+                  )}
+                </div>
+                <div className="text-sm opacity-75">Total Citas</div>
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-purple-500">
+                  {Math.max(...filteredAppointments.map(emp => parseInt(emp.employeeNumber) || 0))}
+                </div>
+                <div className="text-sm opacity-75">Número Mayor</div>
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-orange-500">
+                  {Math.min(...filteredAppointments.map(emp => parseInt(emp.employeeNumber) || 0))}
+                </div>
+                <div className="text-sm opacity-75">Número Menor</div>
+              </div>
+            </div>
         </div>
       )}
 
-      {/* Información adicional */}
-      <div className="mt-6 text-center text-sm opacity-70">
-        <p>• La tabla muestra todas las citas agendadas en tiempo real</p>
-        <p>• La columna "Fecha de Agendamiento" muestra cuándo el empleado reservó sus citas</p>
-        <p>• Usa los filtros para buscar empleados específicos</p>
-        <p>• Haz clic en "Ordenar por No. Empleado" para cambiar entre ascendente (↑) y descendente (↓)</p>
-        <p>• Haz clic en "Descargar Excel" para exportar la tabla</p>
-        <p>• Haz clic en los botones de semana para filtrar por semana</p>
-        <p>• Los datos se actualizan automáticamente desde todos los dispositivos</p>
+        {/* Botón de cerrar */}
+        <div className="mt-6 text-center">
+          <button
+            onClick={onClose}
+            className="py-3 px-8 rounded-lg font-semibold transition-colors duration-200 bg-gray-500 text-white hover:bg-gray-600 shadow-md"
+          >
+            Cerrar Tabla
+          </button>
+        </div>
       </div>
     </div>
   );

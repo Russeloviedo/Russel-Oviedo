@@ -1,6 +1,6 @@
 import React from 'react';
 
-const SuplementosPedir = ({ onBack, uid }) => {
+const SuplementosPedir = ({ onBack }) => {
   return (
     <div className="max-w-4xl mx-auto p-8 bg-white rounded-xl shadow-lg mt-8 text-center">
       <button

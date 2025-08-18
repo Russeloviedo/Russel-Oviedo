@@ -92,11 +92,9 @@ function HealthyRunnerGame() {
         let weight = s.weight;
         let health = s.health;
         let score = s.score;
-        let eaten = false;
         const filteredFoods = [];
         for (const food of newFoods) {
           if (food.y === 5 && food.lane === s.playerLane) {
-            eaten = true;
             if (food.type === 'healthy') {
               weight += 1;
               score += 10;

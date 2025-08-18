@@ -1,55 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 
 const MeasurementsHistory = ({ history }) => {
-  const [currentChartIndex, setCurrentChartIndex] = useState(0);
-  const [chartData, setChartData] = useState([]);
 
-  useEffect(() => {
-    const charts = [
-      { 
-        key: 'bodyMetrics', 
-        title: 'Métricas Corporales', 
-        subtitle: 'Peso, % Grasa y % Músculo',
-        color: 'from-blue-500 to-purple-600', 
-        icon: '⚖️',
-        metrics: ['weight', 'bodyFat', 'muscleMass'],
-        labels: ['Peso (kg)', '% Grasa', '% Músculo'],
-        colors: ['#3B82F6', '#EF4444', '#10B981']
-      },
-      { 
-        key: 'bodyMeasurements', 
-        title: 'Medidas Corporales', 
-        subtitle: 'Circunferencias del Cuerpo',
-        color: 'from-green-500 to-teal-600', 
-        icon: '📏',
-        metrics: ['abdomen', 'glute', 'arm', 'leg', 'calf'],
-        labels: ['Abdomen (cm)', 'Glúteo (cm)', 'Brazo (cm)', 'Pierna (cm)', 'Pantorrilla (cm)'],
-        colors: ['#8B5CF6', '#F59E0B', '#06B6D4', '#84CC16', '#EC4899']
-      }
-    ];
-    setChartData(charts);
-  }, [history]);
 
-  const nextChart = () => {
-    if (currentChartIndex < chartData.length - 1) {
-      setCurrentChartIndex(currentChartIndex + 1);
-    }
-  };
-
-  const prevChart = () => {
-    if (currentChartIndex > 0) {
-      setCurrentChartIndex(currentChartIndex - 1);
-    }
-  };
-
-  const goToChart = (index) => {
-    setCurrentChartIndex(index);
-  };
-
-  // Eliminar renderMultiMetricGraph y mostrar solo la tabla comparativa
-  // Seleccionar la última y la penúltima entrada del historial
-  const current = history[history.length - 1] || {};
-  const previous = history.length > 1 ? history[history.length - 2] : {};
 
   // Definir las métricas a mostrar
   const metrics = [

@@ -87,7 +87,7 @@ const CustomizeWorkout = ({ onStartCustomRoutine, onNavigate }) => {
           <div className="mb-8">
             <h3 className="text-lg font-semibold text-gray-800 mb-3">Músculos seleccionados:</h3>
             <div className="flex flex-wrap gap-2">
-              {selectedMuscles.map((muscle, index) => (
+              {selectedMuscles.map((muscle) => (
                 <div
                   key={muscle}
                   className="bg-blue-500 text-white px-4 py-2 rounded-full font-medium flex items-center space-x-2"

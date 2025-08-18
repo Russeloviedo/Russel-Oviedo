@@ -21,8 +21,7 @@ const AIAssistant = ({
   const [speechEnabled, setSpeechEnabled] = useState(true);
   const [speechRate, setSpeechRate] = useState(0.9);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [availableVoices, setAvailableVoices] = useState([]);
-  const [selectedVoice, setSelectedVoice] = useState(null);
+
 
   // Debug: Monitorear cambios en el estado open
   useEffect(() => {
@@ -50,8 +49,7 @@ const AIAssistant = ({
         ];
         
         console.log('🎯 Voces preferidas:', preferredVoices.length);
-        setAvailableVoices(preferredVoices);
-        setSelectedVoice(speechService.getCurrentVoice());
+
         
         console.log('✅ Voces cargadas correctamente');
       } catch (error) {
@@ -96,22 +94,7 @@ const AIAssistant = ({
     }
   };
 
-  // Función para cambiar voz
-  const changeVoice = (voice) => {
-    speechService.setVoice(voice);
-    setSelectedVoice(voice);
-  };
 
-  // Función para probar la voz
-  const testVoice = () => {
-    const testText = "¡Hola! Soy Russelo 2.0, tu asistente de IA. ¿Cómo puedo ayudarte hoy?";
-    speechService.speak(testText, { 
-      rate: speechRate,
-      onStart: () => setIsSpeaking(true),
-      onEnd: () => setIsSpeaking(false),
-      onError: () => setIsSpeaking(false)
-    });
-  };
 
   const handleSend = async (e) => {
     e.preventDefault();

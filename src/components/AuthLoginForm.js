@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { signInWithGoogle, signUpWithEmail, signInWithEmail } from '../firebase';
+import { signInWithGoogle, signUpWithEmail, signInWithEmail } from '../services/supabaseAuthService';
 
 const AuthLoginForm = ({ onLoginSuccess }) => {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -75,7 +75,7 @@ const AuthLoginForm = ({ onLoginSuccess }) => {
     } catch (error) {
       let errorMessage = '';
       
-      // Manejar errores específicos de Firebase
+      // Manejar errores específicos de autenticación
       switch (error.code) {
         case 'auth/email-already-in-use':
           errorMessage = 'Este correo electrónico ya está registrado. ¿Quieres iniciar sesión en su lugar?';

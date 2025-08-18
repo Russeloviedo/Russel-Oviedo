@@ -139,7 +139,7 @@ PROMOCIONES: {
 
 ## 📊 **Monitoreo**
 
-- Las estadísticas de uso de la IA se registran en Firebase
+- Las estadísticas de uso de la IA se registran en localStorage
 - Puedes ver cuántas veces se usa Russelo en las estadísticas globales
 - Las respuestas predefinidas son más rápidas que las de IA
 

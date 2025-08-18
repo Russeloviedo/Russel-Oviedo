@@ -1,5 +1,5 @@
-import { db } from '../firebase';
-import { doc, getDoc, setDoc, updateDoc, collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
+// 🚀 SERVICIO DE ESTADÍSTICAS - SOLO LOCALSTORAGE
+// Servicio simplificado que funciona únicamente con localStorage
 
 // Función para obtener el domingo de la semana de una fecha
 function getWeekStart(date = new Date()) {
@@ -10,28 +10,23 @@ function getWeekStart(date = new Date()) {
   return d.toISOString().split('T')[0];
 }
 
-// Función para incrementar estadísticas globales en Firebase
+// 🚀 Función para incrementar estadísticas globales en localStorage
 export async function incrementGlobalUsageStat(section, userId) {
   try {
     const now = new Date();
     const weekStart = getWeekStart(now);
     
-    // Referencia al documento de estadísticas de la semana actual
-    const statsRef = doc(db, 'globalStats', weekStart);
+    console.log('🚀 Actualizando estadísticas en localStorage para sección:', section);
     
-    // Obtener datos actuales
-    const statsDoc = await getDoc(statsRef);
-    let currentData = {
+    // 💾 REFERENCIA AL DOCUMENTO EN LOCALSTORAGE
+    const existingStats = JSON.parse(localStorage.getItem('globalStats')) || {};
+    let currentData = existingStats[weekStart] || {
       weekStart,
       stats: {},
       sessions: 0,
       uniqueUsers: [],
       lastUpdated: now.toISOString()
     };
-    
-    if (statsDoc.exists()) {
-      currentData = { ...currentData, ...statsDoc.data() };
-    }
     
     // --- Tracking de usuarios únicos ---
     if (userId && !currentData.uniqueUsers.includes(userId)) {
@@ -86,27 +81,58 @@ export async function incrementGlobalUsageStat(section, userId) {
     localStorage.setItem('lastEnterTime', nowTime.toString());
     localStorage.setItem('lastSection', section);
     
-    // Guardar en Firebase
-    await setDoc(statsRef, currentData, { merge: true });
+    // --- Tracking de actividad semanal completa ---
+    if (section === 'semana_completa') {
+      // Guardar información de actividad de toda la semana
+      if (!currentData.stats['actividad_semanal']) {
+        currentData.stats['actividad_semanal'] = {
+          count: 0,
+          timeMinutes: 0,
+          days: {},
+          lastAccess: null,
+          weeklyActivity: {}
+        };
+      }
+      
+      // Incrementar contador de actividad semanal
+      currentData.stats['actividad_semanal'].count = (currentData.stats['actividad_semanal'].count || 0) + 1;
+      currentData.stats['actividad_semanal'].lastAccess = now.toISOString();
+      
+      // Registrar actividad por día de la semana
+      const dayName = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][day];
+      if (!currentData.stats['actividad_semanal'].weeklyActivity[dayName]) {
+        currentData.stats['actividad_semanal'].weeklyActivity[dayName] = 0;
+      }
+      currentData.stats['actividad_semanal'].weeklyActivity[dayName]++;
+    }
     
-    console.log('Estadísticas globales actualizadas en Firebase:', section);
+    // 💾 GUARDAR EN LOCALSTORAGE
+    existingStats[weekStart] = currentData;
+    localStorage.setItem('globalStats', JSON.stringify(existingStats));
+    
+    console.log('✅ Estadísticas globales actualizadas en localStorage:', section);
     
   } catch (error) {
-    console.error('Error al actualizar estadísticas globales:', error);
+    console.error('❌ Error al actualizar estadísticas:', error);
   }
 }
 
-// Función para obtener estadísticas de la semana actual
+// 🚀 Función para obtener estadísticas de la semana actual - localStorage
 export async function getCurrentWeekStats() {
   try {
     const weekStart = getWeekStart();
-    const statsRef = doc(db, 'globalStats', weekStart);
-    const statsDoc = await getDoc(statsRef);
+    console.log('🚀 Obteniendo estadísticas de la semana actual desde localStorage');
     
-    if (statsDoc.exists()) {
-      return statsDoc.data();
+    // 💾 OBTENER DESDE LOCALSTORAGE
+    const existingStats = JSON.parse(localStorage.getItem('globalStats')) || {};
+    const currentData = existingStats[weekStart];
+    
+    if (currentData) {
+      console.log('✅ Estadísticas obtenidas de localStorage');
+      return currentData;
     }
     
+    console.log('⚠️ No hay estadísticas en localStorage para esta semana');
     return {
       weekStart,
       stats: {},
@@ -114,8 +140,9 @@ export async function getCurrentWeekStats() {
       uniqueUsers: [],
       lastUpdated: new Date().toISOString()
     };
+    
   } catch (error) {
-    console.error('Error al obtener estadísticas de la semana actual:', error);
+    console.error('❌ Error al obtener estadísticas:', error);
     return {
       weekStart: getWeekStart(),
       stats: {},
@@ -126,47 +153,51 @@ export async function getCurrentWeekStats() {
   }
 }
 
-// Función para obtener historial de estadísticas
+// 🚀 Función para obtener historial de estadísticas - localStorage
 export async function getStatsHistory() {
   try {
-    const statsRef = collection(db, 'globalStats');
-    const q = query(statsRef, orderBy('weekStart', 'desc'), limit(10));
-    const querySnapshot = await getDocs(q);
+    console.log('🚀 Obteniendo historial de estadísticas desde localStorage');
     
-    const history = [];
-    querySnapshot.forEach((doc) => {
-      history.push(doc.data());
-    });
+    // 💾 OBTENER DESDE LOCALSTORAGE
+    const existingStats = JSON.parse(localStorage.getItem('globalStats')) || {};
+    const history = Object.values(existingStats);
     
-    return history;
+    // Ordenar por fecha descendente
+    history.sort((a, b) => new Date(b.weekStart) - new Date(a.weekStart));
+    
+    // Limitar a las últimas 10 semanas
+    const limitedHistory = history.slice(0, 10);
+    console.log('✅ Historial obtenido de localStorage:', limitedHistory.length, 'semanas');
+    return limitedHistory;
+    
   } catch (error) {
-    console.error('Error al obtener historial de estadísticas:', error);
+    console.error('❌ Error al obtener historial:', error);
     return [];
   }
 }
 
-// Función para limpiar estadísticas antiguas (mantener solo las últimas 8 semanas)
+// 🚀 Función para limpiar estadísticas antiguas - localStorage
 export async function cleanupOldStats() {
   try {
-    const statsRef = collection(db, 'globalStats');
-    const q = query(statsRef, orderBy('weekStart', 'desc'));
-    const querySnapshot = await getDocs(q);
+    console.log('🚀 Limpiando estadísticas antiguas en localStorage');
     
-    const allStats = [];
-    querySnapshot.forEach((doc) => {
-      allStats.push({ id: doc.id, ...doc.data() });
-    });
+    // 💾 LIMPIAR EN LOCALSTORAGE
+    const existingStats = JSON.parse(localStorage.getItem('globalStats')) || {};
+    const history = Object.entries(existingStats);
+    
+    // Ordenar por fecha descendente
+    history.sort(([,a], [,b]) => new Date(b.weekStart) - new Date(a.weekStart));
     
     // Mantener solo las últimas 8 semanas
-    if (allStats.length > 8) {
-      const statsToDelete = allStats.slice(8);
+    if (history.length > 8) {
+      const statsToKeep = history.slice(0, 8);
+      const cleanedStats = Object.fromEntries(statsToKeep);
+      localStorage.setItem('globalStats', JSON.stringify(cleanedStats));
       
-      for (const stat of statsToDelete) {
-        const docRef = doc(db, 'globalStats', stat.id);
-        await setDoc(docRef, { deleted: true }, { merge: true });
-      }
+      console.log('✅ Estadísticas antiguas limpiadas del localStorage');
     }
+    
   } catch (error) {
-    console.error('Error al limpiar estadísticas antiguas:', error);
+    console.error('❌ Error al limpiar estadísticas:', error);
   }
 } 

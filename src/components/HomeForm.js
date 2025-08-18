@@ -33,17 +33,17 @@ const HomeForm = ({ onSave, toggleDarkMode, isDarkMode, onNavigate }) => {
     onSave(data);
     setShowConfirmation(true);
     
-    // Navegar después de mostrar confirmación
+    // Navegar a "Citas" después de mostrar confirmación
     setTimeout(() => {
       if (onNavigate) {
-        onNavigate('schedule');
+        onNavigate('citas');
       }
     }, 1500);
   };
 
   return (
     <div>
-      <img src="/images/wellness-logo.png" alt="Wellness Logo"
+      <img src="/images/Hunter-logo.png" alt="Hunter Logo"
         className="mx-auto mb-4 w-[180px] md:w-[360px] animate-bounce"
         style={{ display: 'block', margin: '32px auto 16px auto', height: 'auto' }}
       />
