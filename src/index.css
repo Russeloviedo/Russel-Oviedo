@@ -1,0 +1,43 @@
+@keyframes bubbleBounce1 {
+  0% { transform: translate(0, 0); opacity: 1; }
+  20% { transform: translate(20px, -10px); }
+  40% { transform: translate(32px, -20px); }
+  60% { transform: translate(20px, -30px); }
+  80% { transform: translate(0, -20px); }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+@keyframes bubbleBounce2 {
+  0% { transform: translate(0, 0); opacity: 1; }
+  25% { transform: translate(-18px, -12px); }
+  50% { transform: translate(-28px, -24px); }
+  75% { transform: translate(-18px, -12px); }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+@keyframes bubbleBounce3 {
+  0% { transform: translate(0, 0); opacity: 1; }
+  30% { transform: translate(10px, -8px); }
+  60% { transform: translate(-10px, -16px); }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+@keyframes bubbleBounce4 {
+  0% { transform: translate(0, 0); opacity: 1; }
+  20% { transform: translate(-12px, -6px); }
+  50% { transform: translate(12px, -18px); }
+  80% { transform: translate(-12px, -6px); }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+@keyframes wave {
+  0% { transform: rotate(0deg); }
+  10% { transform: rotate(14deg); }
+  20% { transform: rotate(-8deg); }
+  30% { transform: rotate(14deg); }
+  40% { transform: rotate(-4deg); }
+  50% { transform: rotate(10deg); }
+  60% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+.animate-bubble1 { animation: bubbleBounce1 2.2s infinite linear; }
+.animate-bubble2 { animation: bubbleBounce2 2.5s infinite linear 0.5s; }
+.animate-bubble3 { animation: bubbleBounce3 1.8s infinite linear 1s; }
+.animate-bubble4 { animation: bubbleBounce4 2.4s infinite linear 1.2s; }
+.animate-wave { animation: wave 2s infinite; transform-origin: 70% 70%; } 
