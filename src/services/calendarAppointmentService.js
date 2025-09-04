@@ -1,7 +1,5 @@
-// 📅 SERVICIO DE CITAS DEL CALENDARIO CON SUPABASE
-// Servicio para conectar las citas generadas por usuarios con la tabla calendar_appointments
-
-import { supabase } from '../lib/supabase';
+// 📅 SERVICIO DE CITAS DEL CALENDARIO (SIN SUPABASE)
+// Servicio simplificado que usa solo localStorage para citas del calendario
 
 // 📋 CREAR NUEVA CITA EN EL CALENDARIO
 export const createCalendarAppointment = async (appointmentData) => {
@@ -41,21 +39,23 @@ export const createCalendarAppointment = async (appointmentData) => {
       updated_at: new Date().toISOString()
     };
 
-    console.log('📋 Datos de cita preparados para Supabase:', appointment);
+    console.log('📋 Datos de cita preparados para localStorage:', appointment);
 
-    const { data, error } = await supabase
-      .from('calendar_appointments')
-      .insert([appointment])
-      .select()
-      .single();
+    // Generar ID único
+    const appointmentId = Date.now().toString() + Math.random().toString(36).substr(2, 9);
+    const appointmentWithId = { ...appointment, id: appointmentId };
 
-    if (error) {
-      console.error('❌ Error de Supabase:', error);
-      throw error;
-    }
+    // Obtener citas existentes del localStorage
+    const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
+    
+    // Agregar nueva cita
+    existingAppointments.push(appointmentWithId);
+    
+    // Guardar en localStorage
+    localStorage.setItem('calendar_appointments', JSON.stringify(existingAppointments));
 
-    console.log('✅ Cita del calendario creada exitosamente:', data.id);
-    return { success: true, appointment: data };
+    console.log('✅ Cita del calendario creada exitosamente en localStorage:', appointmentId);
+    return { success: true, appointment: appointmentWithId };
     
   } catch (error) {
     console.error('❌ Error creando cita del calendario:', error);
@@ -68,46 +68,21 @@ export const isCalendarSlotAvailable = async (dayDate, timeSlot, excludeAppointm
   try {
     console.log('🔍 Verificando disponibilidad en calendario para:', dayDate, timeSlot);
     
-    // Verificar que la tabla calendar_appointments existe
-    const { error: tableError } = await supabase
-      .from('calendar_appointments')
-      .select('*')
-      .limit(1);
+    // Obtener citas existentes del localStorage
+    const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
     
-    if (tableError) {
-      console.error('❌ Error accediendo a calendar_appointments:', tableError);
-      if (tableError.code === 'PGRST116') {
-        console.error('❌ La tabla calendar_appointments no existe');
-        console.error('❌ Ejecuta el script supabase-calendar-setup.sql en tu proyecto Supabase');
-      }
-      return false;
-    }
-    
-    console.log('✅ Tabla calendar_appointments accesible');
+    console.log('✅ Citas del calendario accesibles desde localStorage');
     
     // Buscar citas existentes en el mismo día y horario
-    let query = supabase
-      .from('calendar_appointments')
-      .select('id')
-      .eq('day_date', dayDate)
-      .eq('time_slot', timeSlot)
-      .eq('status', 'confirmed');
+    const conflictingAppointments = existingAppointments.filter(appt => 
+      appt.day_date === dayDate && 
+      appt.time_slot === timeSlot && 
+      appt.status === 'confirmed' &&
+      (!excludeAppointmentId || appt.id !== excludeAppointmentId)
+    );
 
-    // Excluir la cita actual si se está editando
-    if (excludeAppointmentId) {
-      query = query.neq('id', excludeAppointmentId);
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      console.error('❌ Error en consulta de disponibilidad:', error);
-      return false;
-    }
-
-    // Verificar si hay menos de 35 citas en ese horario (límite del gimnasio)
-    const isAvailable = data.length < 35;
-    console.log(`✅ Slot ${dayDate} ${timeSlot}: ${data.length}/35 ocupados, disponible: ${isAvailable}`);
+    const isAvailable = conflictingAppointments.length === 0;
+    console.log(`🔍 Slot ${dayDate} ${timeSlot}: ${isAvailable ? '✅ Disponible' : '❌ Ocupado'}`);
     return isAvailable;
     
   } catch (error) {
@@ -121,18 +96,21 @@ export const getCalendarAppointmentsByEmployee = async (employeeNumber) => {
   try {
     console.log('🚀 Obteniendo citas del calendario para empleado:', employeeNumber);
     
-    const { data, error } = await supabase
-      .from('calendar_appointments')
-      .select('*')
-      .eq('employee_number', employeeNumber)
-      .eq('status', 'confirmed')
-      .order('day_date', { ascending: true })
-      .order('time_slot', { ascending: true });
+    const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
+    
+    const employeeAppointments = existingAppointments.filter(appt => 
+      appt.employee_number === employeeNumber && 
+      appt.status === 'confirmed'
+    ).sort((a, b) => {
+      // Ordenar por fecha y luego por horario
+      if (a.day_date !== b.day_date) {
+        return new Date(a.day_date) - new Date(b.day_date);
+      }
+      return a.time_slot.localeCompare(b.time_slot);
+    });
 
-    if (error) throw error;
-
-    console.log('✅ Citas del calendario obtenidas:', data?.length || 0);
-    return { success: true, appointments: data || [] };
+    console.log('✅ Citas del calendario obtenidas:', employeeAppointments.length);
+    return { success: true, appointments: employeeAppointments };
     
   } catch (error) {
     console.error('❌ Error obteniendo citas del calendario:', error);
@@ -145,16 +123,18 @@ export const getAllCalendarAppointments = async () => {
   try {
     console.log('🚀 Obteniendo todas las citas del calendario...');
     
-    const { data, error } = await supabase
-      .from('calendar_appointments')
-      .select('*')
-      .order('day_date', { ascending: true })
-      .order('time_slot', { ascending: true });
+    const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
+    
+    const sortedAppointments = existingAppointments.sort((a, b) => {
+      // Ordenar por fecha y luego por horario
+      if (a.day_date !== b.day_date) {
+        return new Date(a.day_date) - new Date(b.day_date);
+      }
+      return a.time_slot.localeCompare(b.time_slot);
+    });
 
-    if (error) throw error;
-
-    console.log('✅ Todas las citas del calendario obtenidas:', data?.length || 0);
-    return { success: true, appointments: data || [] };
+    console.log('✅ Todas las citas del calendario obtenidas:', sortedAppointments.length);
+    return { success: true, appointments: sortedAppointments };
     
   } catch (error) {
     console.error('❌ Error obteniendo todas las citas del calendario:', error);
@@ -167,17 +147,15 @@ export const getCalendarAppointmentsByDate = async (date) => {
   try {
     console.log('🚀 Obteniendo citas del calendario para fecha:', date);
     
-    const { data, error } = await supabase
-      .from('calendar_appointments')
-      .select('*')
-      .eq('day_date', date)
-      .eq('status', 'confirmed')
-      .order('time_slot', { ascending: true });
+    const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
+    
+    const dateAppointments = existingAppointments.filter(appt => 
+      appt.day_date === date && 
+      appt.status === 'confirmed'
+    ).sort((a, b) => a.time_slot.localeCompare(b.time_slot));
 
-    if (error) throw error;
-
-    console.log('✅ Citas del calendario para fecha obtenidas:', data?.length || 0);
-    return { success: true, appointments: data || [] };
+    console.log('✅ Citas del calendario para fecha obtenidas:', dateAppointments.length);
+    return { success: true, appointments: dateAppointments };
     
   } catch (error) {
     console.error('❌ Error obteniendo citas del calendario por fecha:', error);
@@ -185,63 +163,136 @@ export const getCalendarAppointmentsByDate = async (date) => {
   }
 };
 
-// 🔔 SUSCRIBIRSE A CAMBIOS EN EL CALENDARIO (REAL-TIME)
+// 🔔 SUSCRIBIRSE A CAMBIOS EN EL CALENDARIO (SIMULADO)
 export const subscribeToCalendarAppointments = (callback) => {
   try {
-    console.log('🔔 Iniciando suscripción a cambios del calendario...');
+    console.log('🔔 Iniciando suscripción simulada a cambios del calendario...');
     
-    // Primero cargar las citas existentes
+    // Cargar las citas existentes
     getAllCalendarAppointments().then(result => {
       if (result.success) {
-        console.log('✅ Citas iniciales del calendario cargadas:', result.appointments.length);
         callback(result.appointments);
-      } else {
-        console.error('❌ Error cargando citas iniciales del calendario:', result.error);
-        callback([]);
       }
     });
-
-    // Suscribirse a cambios en tiempo real
-    const subscription = supabase
-      .channel('calendar_appointments_changes')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'calendar_appointments'
-        },
-        async (payload) => {
-          console.log('🔄 Cambio en citas del calendario:', payload);
-          
-          // Recargar todas las citas después de un cambio
-          const result = await getAllCalendarAppointments();
-          if (result.success) {
-            callback(result.appointments);
-          }
+    
+    // Simular suscripción en tiempo real (cada 5 segundos)
+    const interval = setInterval(() => {
+      getAllCalendarAppointments().then(result => {
+        if (result.success) {
+          callback(result.appointments);
         }
-      )
-      .subscribe();
-
-    console.log('✅ Suscrito a cambios del calendario');
-    return subscription;
+      });
+    }, 5000);
+    
+    // Retornar función de limpieza
+    return () => {
+      clearInterval(interval);
+      console.log('🔔 Suscripción al calendario cancelada');
+    };
     
   } catch (error) {
-    console.error('❌ Error suscribiéndose al calendario:', error);
-    // Fallback: cargar citas una vez
-    getAllCalendarAppointments().then(result => {
-      if (result.success) {
-        callback(result.appointments);
-      } else {
-        callback([]);
-      }
-    });
-    return null;
+    console.error('❌ Error en suscripción al calendario:', error);
+    return () => {};
   }
 };
 
-// 🔔 SUSCRIBIRSE A CITAS DEL CALENDARIO DE UN EMPLEADO (REAL-TIME)
-export const subscribeToEmployeeCalendarAppointments = (employeeNumber, callback) => {
+// 🔄 SINCRONIZAR CITAS LOCALES CON CALENDARIO (SIMULADO)
+export const syncLocalAppointmentsWithSupabase = async (localAppointments) => {
+  try {
+    console.log('🔄 Sincronizando citas locales con calendario...');
+    
+    if (!localAppointments || localAppointments.length === 0) {
+      console.log('ℹ️ No hay citas locales para sincronizar');
+      return { success: true, synced: 0, errors: [] };
+    }
+    
+    let synced = 0;
+    const errors = [];
+    
+    for (const localAppointment of localAppointments) {
+      try {
+        // Verificar si la cita ya existe en el calendario
+        const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
+        const exists = existingAppointments.some(appt => 
+          appt.employee_number === localAppointment.employeeNumber &&
+          appt.day_date === localAppointment.dayDate &&
+          appt.time_slot === localAppointment.timeSlot
+        );
+        
+        if (exists) {
+          console.log(`ℹ️ Cita ya existe en calendario: ${localAppointment.employeeName} - ${localAppointment.dayDate} ${localAppointment.timeSlot}`);
+          continue;
+        }
+        
+        // Crear la cita en el calendario
+        const result = await createCalendarAppointment(localAppointment);
+        if (result.success) {
+          synced++;
+        } else {
+          errors.push(`Error creando cita: ${result.error}`);
+        }
+        
+      } catch (error) {
+        console.error('❌ Error sincronizando cita:', error);
+        errors.push(`Error sincronizando: ${error.message}`);
+      }
+    }
+    
+    console.log(`✅ Sincronización completada: ${synced} citas sincronizadas, ${errors.length} errores`);
+    return { success: true, synced, errors };
+    
+  } catch (error) {
+    console.error('❌ Error en sincronización:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+// 🧪 PROBAR CONEXIÓN CON CALENDARIO
+export const testSupabaseConnection = async () => {
+  try {
+    console.log('🧪 Probando conexión con calendario...');
+    
+    // Verificar que localStorage esté disponible
+    if (typeof localStorage === 'undefined') {
+      throw new Error('localStorage no está disponible');
+    }
+    
+    // Crear cita de prueba
+    const testAppointment = {
+      employeeNumber: 'TEST001',
+      employeeName: 'Empleado de Prueba',
+      dayName: 'lunes',
+      dayDate: new Date().toISOString().split('T')[0],
+      timeSlot: '10:00'
+    };
+    
+    const result = await createCalendarAppointment(testAppointment);
+    
+    if (result.success) {
+      // Eliminar cita de prueba
+      const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
+      const filteredAppointments = existingAppointments.filter(appt => appt.id !== result.appointment.id);
+      localStorage.setItem('calendar_appointments', JSON.stringify(filteredAppointments));
+      
+      return {
+        success: true,
+        message: 'Conexión con calendario funcionando correctamente',
+        testResult: 'Cita de prueba creada y eliminada exitosamente'
+      };
+    } else {
+      throw new Error('No se pudo crear cita de prueba');
+    }
+    
+  } catch (error) {
+    console.error('❌ Error probando conexión con calendario:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+// 📝 FUNCIONES ADICIONALES PARA COMPATIBILIDAD
+
+// 🔔 SUSCRIBIRSE A CITAS DEL CALENDARIO DE UN EMPLEADO (SIMULADO)
+export const subscribeToEmployeeAppointments = (employeeNumber, callback) => {
   try {
     if (!employeeNumber) {
       console.error('❌ Número de empleado requerido para suscripción');
@@ -260,32 +311,21 @@ export const subscribeToEmployeeCalendarAppointments = (employeeNumber, callback
         callback([]);
       }
     });
-
-    // Suscribirse a cambios en tiempo real
-    const subscription = supabase
-      .channel(`employee_calendar_${employeeNumber}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'calendar_appointments',
-          filter: `employee_number=eq.${employeeNumber}`
-        },
-        async (payload) => {
-          console.log('🔄 Cambio en citas del calendario del empleado:', payload);
-          
-          // Recargar las citas del empleado después de un cambio
-          const result = await getCalendarAppointmentsByEmployee(employeeNumber);
-          if (result.success) {
-            callback(result.appointments);
-          }
+    
+    // Simular suscripción en tiempo real (cada 5 segundos)
+    const interval = setInterval(() => {
+      getCalendarAppointmentsByEmployee(employeeNumber).then(result => {
+        if (result.success) {
+          callback(result.appointments);
         }
-      )
-      .subscribe();
-
-    console.log('✅ Suscrito a cambios del calendario del empleado');
-    return subscription;
+      });
+    }, 5000);
+    
+    // Retornar función de limpieza
+    return () => {
+      clearInterval(interval);
+      console.log('🔔 Suscripción al calendario del empleado cancelada');
+    };
     
   } catch (error) {
     console.error('❌ Error suscribiéndose al calendario del empleado:', error);
@@ -297,128 +337,88 @@ export const subscribeToEmployeeCalendarAppointments = (employeeNumber, callback
         callback([]);
       }
     });
+    return () => {};
+  }
+};
+
+// 📖 OBTENER CITAS DEL USUARIO (ALIAS PARA COMPATIBILIDAD)
+export const getUserAppointments = async () => {
+  try {
+    console.log('🚀 Obteniendo citas del usuario...');
+    
+    // Por ahora, retornar todas las citas (se puede filtrar por usuario específico después)
+    const result = await getAllCalendarAppointments();
+    return result;
+    
+  } catch (error) {
+    console.error('❌ Error obteniendo citas del usuario:', error);
+    return { success: false, error: error.message, appointments: [] };
+  }
+};
+
+// ❌ CANCELAR CITA (ALIAS PARA COMPATIBILIDAD)
+export const deleteAppointment = async (appointmentId) => {
+  try {
+    console.log('❌ Cancelando cita:', appointmentId);
+    
+    // Cambiar estado a 'cancelled' en lugar de eliminar
+    const result = await updateCalendarAppointment(appointmentId, { 
+      status: 'cancelled',
+      updated_at: new Date().toISOString()
+    });
+    
+    if (result.success) {
+      console.log('✅ Cita cancelada exitosamente');
+      return { success: true };
+    } else {
+      throw new Error(result.error);
+    }
+    
+  } catch (error) {
+    console.error('❌ Error cancelando cita:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const getCalendarAppointmentById = async (id) => {
+  try {
+    const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
+    const appointment = existingAppointments.find(appt => appt.id === id);
+    return appointment || null;
+  } catch (error) {
+    console.error('❌ Error obteniendo cita por ID:', error);
     return null;
   }
 };
 
-// ✏️ ACTUALIZAR CITA DEL CALENDARIO
-export const updateCalendarAppointment = async (appointmentId, updates) => {
+export const updateCalendarAppointment = async (id, updates) => {
   try {
-    console.log('✏️ Actualizando cita del calendario:', appointmentId, updates);
+    const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
+    const index = existingAppointments.findIndex(appt => appt.id === id);
     
-    // Si se actualiza la fecha o el día, recalcular day_key
-    if (updates.day_date || updates.day_name) {
-      const dayName = updates.day_name || 'unknown';
-      const dayDate = updates.day_date || 'unknown';
-      updates.day_key = `${dayName.toLowerCase()}_${dayDate.replace(/-/g, '_')}`;
+    if (index === -1) {
+      throw new Error('Cita no encontrada');
     }
     
-    updates.updated_at = new Date().toISOString();
-
-    const { data, error } = await supabase
-      .from('calendar_appointments')
-      .update(updates)
-      .eq('id', appointmentId)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    console.log('✅ Cita del calendario actualizada exitosamente:', data.id);
-    return { success: true, appointment: data };
+    existingAppointments[index] = { ...existingAppointments[index], ...updates, updated_at: new Date().toISOString() };
+    localStorage.setItem('calendar_appointments', JSON.stringify(existingAppointments));
     
+    return { success: true, appointment: existingAppointments[index] };
   } catch (error) {
-    console.error('❌ Error actualizando cita del calendario:', error);
+    console.error('❌ Error actualizando cita:', error);
     return { success: false, error: error.message };
   }
 };
 
-
-
-// ❌ CANCELAR CITA DEL CALENDARIO
-export const cancelCalendarAppointment = async (appointmentId) => {
+export const deleteCalendarAppointment = async (id) => {
   try {
-    console.log('❌ Cancelando cita del calendario:', appointmentId);
+    const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
+    const filteredAppointments = existingAppointments.filter(appt => appt.id !== id);
+    localStorage.setItem('calendar_appointments', JSON.stringify(filteredAppointments));
     
-    const { data, error } = await supabase
-      .from('calendar_appointments')
-      .update({ 
-        status: 'cancelled',
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', appointmentId)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    console.log('✅ Cita del calendario cancelada exitosamente:', data.id);
-    return { success: true, appointment: data };
-    
+    return { success: true };
   } catch (error) {
-    console.error('❌ Error cancelando cita del calendario:', error);
-    return { success: false, error: error.message };
-  }
-};
-
-// ✅ COMPLETAR CITA DEL CALENDARIO
-export const completeCalendarAppointment = async (appointmentId) => {
-  try {
-    console.log('✅ Completando cita del calendario:', appointmentId);
-    
-    const { data, error } = await supabase
-      .from('calendar_appointments')
-      .update({ 
-        status: 'completed',
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', appointmentId)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    console.log('✅ Cita del calendario completada exitosamente:', data.id);
-    return { success: true, appointment: data };
-    
-  } catch (error) {
-    console.error('❌ Error completando cita del calendario:', error);
-    return { success: false, error: error.message };
-  }
-};
-
-// 📊 OBTENER ESTADÍSTICAS DEL CALENDARIO
-export const getCalendarStats = async () => {
-  try {
-    console.log('📊 Obteniendo estadísticas del calendario...');
-    
-    const { data, error } = await supabase
-      .from('calendar_appointments')
-      .select('status, day_name, created_at');
-
-    if (error) throw error;
-
-    const stats = {
-      total: data.length,
-      confirmed: data.filter(a => a.status === 'confirmed').length,
-      completed: data.filter(a => a.status === 'completed').length,
-      cancelled: data.filter(a => a.status === 'cancelled').length,
-      byDay: {
-        domingo: data.filter(a => a.day_name === 'domingo').length,
-        lunes: data.filter(a => a.day_name === 'lunes').length,
-        martes: data.filter(a => a.day_name === 'martes').length,
-        miércoles: data.filter(a => a.day_name === 'miércoles').length,
-        jueves: data.filter(a => a.day_name === 'jueves').length,
-        viernes: data.filter(a => a.day_name === 'viernes').length,
-        sábado: data.filter(a => a.day_name === 'sábado').length
-      }
-    };
-
-    console.log('✅ Estadísticas del calendario obtenidas');
-    return { success: true, stats };
-    
-  } catch (error) {
-    console.error('❌ Error obteniendo estadísticas del calendario:', error);
+    console.error('❌ Error eliminando cita:', error);
     return { success: false, error: error.message };
   }
 };
@@ -428,231 +428,33 @@ export const testCalendarAppointmentsTable = async () => {
   try {
     console.log('🧪 Probando tabla calendar_appointments...');
     
-    // 1. Verificar si la tabla existe
-    const { data: tableTest, error: tableError } = await supabase
-      .from('calendar_appointments')
-      .select('*')
-      .limit(1);
-    
-    if (tableError) {
-      console.error('❌ Error accediendo a calendar_appointments:', tableError);
-      return {
-        success: false,
-        error: tableError.message,
-        code: tableError.code,
-        details: tableError
-      };
+    // Verificar que localStorage esté disponible
+    if (typeof localStorage === 'undefined') {
+      throw new Error('localStorage no está disponible');
     }
+    
+    // Obtener citas existentes
+    const existingAppointments = JSON.parse(localStorage.getItem('calendar_appointments') || '[]');
     
     console.log('✅ Tabla calendar_appointments accesible');
+    console.log('✅ Citas existentes:', existingAppointments.length);
     
-    // 2. Verificar estructura de la tabla
-    if (tableTest && tableTest.length > 0) {
-      const columns = Object.keys(tableTest[0]);
+    if (existingAppointments.length > 0) {
+      const columns = Object.keys(existingAppointments[0]);
       console.log('✅ Columnas disponibles:', columns);
-      
-      // Verificar columnas críticas para la nueva estructura
-      const requiredColumns = ['id', 'employee_number', 'employee_name', 'day_name', 'day_date', 'time_slot', 'day_key', 'status'];
-      const missingColumns = requiredColumns.filter(col => !columns.includes(col));
-      
-      if (missingColumns.length > 0) {
-        console.error('❌ Columnas faltantes:', missingColumns);
-        return {
-          success: false,
-          error: `Columnas faltantes: ${missingColumns.join(', ')}`,
-          columns: columns,
-          missing: missingColumns
-        };
-      }
-      
-      console.log('✅ Todas las columnas requeridas están presentes');
-    } else {
-      console.log('ℹ️ Tabla calendar_appointments está vacía (esto es normal)');
     }
-    
-    // 3. Intentar una consulta simple
-    const { data: queryTest, error: queryError } = await supabase
-      .from('calendar_appointments')
-      .select('id, employee_name, day_date, time_slot')
-      .limit(5);
-    
-    if (queryError) {
-      console.error('❌ Error en consulta de prueba:', queryError);
-      return {
-        success: false,
-        error: `Error en consulta: ${queryError.message}`,
-        details: queryError
-      };
-    }
-    
-    console.log('✅ Consulta de prueba exitosa');
     
     return {
       success: true,
       message: 'Tabla calendar_appointments funcionando correctamente',
-      columns: tableTest && tableTest.length > 0 ? Object.keys(tableTest[0]) : [],
-      sampleData: queryTest
+      appointmentsCount: existingAppointments.length
     };
     
   } catch (error) {
     console.error('❌ Error en prueba de tabla del calendario:', error);
     return {
       success: false,
-      error: error.message,
-      details: error
-    };
-  }
-};
-
-// 🔄 SINCRONIZAR CITAS LOCALES CON SUPABASE
-export const syncLocalAppointmentsWithSupabase = async (localAppointments) => {
-  try {
-    console.log('🔄 Sincronizando citas locales con Supabase...');
-    
-    if (!localAppointments || localAppointments.length === 0) {
-      console.log('ℹ️ No hay citas locales para sincronizar');
-      return { success: true, synced: 0 };
-    }
-
-    let syncedCount = 0;
-    const errors = [];
-
-    for (const localAppointment of localAppointments) {
-      try {
-        // Verificar si la cita ya existe en Supabase
-        const { data: existingAppointment } = await supabase
-          .from('calendar_appointments')
-          .select('id')
-          .eq('employee_number', localAppointment.employeeNumber)
-          .eq('day_date', localAppointment.dayDate)
-          .eq('time_slot', localAppointment.timeSlot)
-          .eq('status', 'confirmed')
-          .single();
-
-        if (existingAppointment) {
-          console.log(`ℹ️ Cita ya existe en Supabase: ${localAppointment.employeeName} - ${localAppointment.dayDate} ${localAppointment.timeSlot}`);
-          continue;
-        }
-
-        // Crear la cita en Supabase
-        const result = await createCalendarAppointment(localAppointment);
-        if (result.success) {
-          syncedCount++;
-          console.log(`✅ Cita sincronizada: ${localAppointment.employeeName} - ${localAppointment.dayDate} ${localAppointment.timeSlot}`);
-        } else {
-          errors.push(`Error sincronizando cita: ${result.error}`);
-        }
-      } catch (error) {
-        console.error(`❌ Error sincronizando cita individual:`, error);
-        errors.push(`Error sincronizando cita: ${error.message}`);
-      }
-    }
-
-    console.log(`✅ Sincronización completada: ${syncedCount} citas sincronizadas`);
-    if (errors.length > 0) {
-      console.warn(`⚠️ Errores durante la sincronización:`, errors);
-    }
-
-    return { 
-      success: true, 
-      synced: syncedCount, 
-      errors: errors,
-      total: localAppointments.length 
-    };
-    
-  } catch (error) {
-    console.error('❌ Error en sincronización con Supabase:', error);
-    return { success: false, error: error.message };
-  }
-};
-
-// 💾 GUARDAR CITA EN EL CALENDARIO (ALIAS DE createCalendarAppointment)
-export const saveCalendarAppointment = async (appointmentData) => {
-  console.log('💾 Guardando cita en el calendario (alias de createCalendarAppointment)...');
-  return await createCalendarAppointment(appointmentData);
-};
-
-// 🗑️ ELIMINAR CITA DEL CALENDARIO
-export const deleteCalendarAppointment = async (appointmentId) => {
-  try {
-    console.log('🗑️ Eliminando cita del calendario con ID:', appointmentId);
-    
-    if (!appointmentId) {
-      throw new Error('ID de cita requerido para eliminación');
-    }
-
-    const { data, error } = await supabase
-      .from('calendar_appointments')
-      .delete()
-      .eq('id', appointmentId)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('❌ Error eliminando cita de Supabase:', error);
-      throw error;
-    }
-
-    console.log('✅ Cita eliminada exitosamente de Supabase:', data);
-    return { success: true, deletedAppointment: data };
-    
-  } catch (error) {
-    console.error('❌ Error eliminando cita del calendario:', error);
-    return { success: false, error: error.message };
-  }
-};
-
-// 🧪 PROBAR CONEXIÓN CON SUPABASE
-export const testSupabaseConnection = async () => {
-  try {
-    console.log('🧪 Probando conexión con Supabase...');
-    
-    // 1. Probar conexión básica - usar una consulta más simple
-    const { error: connectionError } = await supabase
-      .from('calendar_appointments')
-      .select('id')
-      .limit(1);
-    
-    if (connectionError) {
-      // Si la tabla no existe, es normal en la primera vez
-      if (connectionError.code === 'PGRST116') {
-        console.log('✅ Conexión exitosa - Tabla calendar_appointments no existe aún');
-        return { 
-          success: true, 
-          message: 'Conectado (tabla calendar_appointments no existe)', 
-          tableExists: false 
-        };
-      }
-      
-      console.error('❌ Error de conexión con Supabase:', connectionError);
-      return {
-        success: false,
-        error: connectionError.message,
-        code: connectionError.code,
-        details: connectionError
-      };
-    }
-    
-    console.log('✅ Conexión con Supabase establecida');
-    
-    // 2. Verificar configuración de Supabase
-    const { data: configTest } = await supabase.auth.getSession();
-    
-    return {
-      success: true,
-      message: 'Conexión con Supabase funcionando correctamente',
-      tableAccessible: true,
-      tableExists: true,
-      hasSession: !!configTest.session,
-      timestamp: new Date().toISOString()
-    };
-    
-  } catch (error) {
-    console.error('❌ Error probando conexión con Supabase:', error);
-    return {
-      success: false,
-      error: error.message,
-      details: error
+      error: error.message
     };
   }
 };

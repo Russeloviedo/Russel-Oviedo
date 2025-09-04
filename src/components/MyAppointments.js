@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getUserAppointments, deleteAppointment, subscribeToEmployeeAppointments } from '../services/supabaseAppointmentService';
+import { getUserAppointments, deleteAppointment, subscribeToEmployeeAppointments } from '../services/hybridAppointmentService';
 
 const MyAppointments = ({ employeeData, isDarkMode }) => {
   const [appointments, setAppointments] = useState([]); // eslint-disable-line no-unused-vars

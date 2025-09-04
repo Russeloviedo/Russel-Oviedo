@@ -1,4 +1,5 @@
 import { getDeviceSpecificConfig, validateBiometricConfig, getLocalizedErrorMessage } from '../config/biometricConfig';
+import { validateEmployeeCredentials } from '../data/employees';
 
 // Función para validar número de empleado
 export const validateEmployeeNumber = (employeeNumber) => {
@@ -10,6 +11,32 @@ export const validateEmployeeNumber = (employeeNumber) => {
   }
 
   return { valid: true, employeeNumber: num };
+};
+
+// Nueva función para validar credenciales completas del empleado
+export const validateEmployeeLogin = (employeeNumber, hireDate) => {
+  // Primero validamos el formato del número
+  const numberValidation = validateEmployeeNumber(employeeNumber);
+  if (!numberValidation.valid) {
+    return numberValidation;
+  }
+
+  // Luego validamos las credenciales completas
+  const credentialsValidation = validateEmployeeCredentials(employeeNumber, hireDate);
+  
+  if (!credentialsValidation.isValid) {
+    return { 
+      valid: false, 
+      error: credentialsValidation.error || 'Credenciales inválidas',
+      employee: null
+    };
+  }
+
+  return { 
+    valid: true, 
+    employeeNumber: numberValidation.employeeNumber,
+    employee: credentialsValidation.employee
+  };
 };
 
 // Función para generar un challenge aleatorio

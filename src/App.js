@@ -18,9 +18,6 @@ import UserProfile from './components/UserProfile';
 import NavigationMenu from './components/NavigationMenu';
 import LoadingSpinner from './components/LoadingSpinner';
 
-
-
-
 import MeasurementsInput from './components/MeasurementsInput';
 import MeasurementsHistory from './components/MeasurementsHistory';
 
@@ -29,26 +26,30 @@ import FoodDiarySummary from './components/FoodDiarySummary';
 import FitnessBackground from './components/FitnessBackground';
 
 import { getMuscleGroupForDay, generateRoutine } from './utils/helpers';
-import { initializeAuth } from './services/supabaseAuthService';
+// import { initializeAuth } from './services/supabaseAuthService'; // ELIMINADO - No se usa
 import { incrementGlobalUsageStat } from './services/statsService';
+import { incrementHybridUsageStat } from './services/hybridStatsService';
 
 import HealthyRunnerGame from './components/HealthyRunnerGame';
-import AIAssistant from './components/AIAssistant';
+// import AIAssistant from './components/AIAssistant'; // ELIMINADO - Asistente virtual removido
 import SuplementosMain from './components/SuplementosMain';
 import SuplementosPedir from './components/SuplementosPedir';
 import SuplementosAdmins from './components/SuplementosAdmins';
 import SuplementosNominas from './components/SuplementosNominas';
 import CustomizeWorkout from './components/CustomizeWorkout';
+import RoutinesPage from './components/RoutinesPage';
 import StatisticsPage from './components/StatisticsPage';
-import SupabaseTest from './components/SupabaseTest';
+import FirestoreConnectionTest from './components/FirestoreConnectionTest';
+import FirebaseBasicTest from './components/FirebaseBasicTest';
+// import SupabaseTest from './components/SupabaseTest'; // ELIMINADO - No se usa
 import CalendarConnectionTest from './components/CalendarConnectionTest';
+import HybridSystemDemo from './components/HybridSystemDemo';
 import PureNativeBiometricLogin from './components/PureNativeBiometricLogin';
 import FirebaseTest from './components/FirebaseTest';
 
-
 const App = () => {
   // Estados para Agendamiento
-  const [currentPage, setCurrentPage] = useState('home');
+  const [currentPage, setCurrentPage] = useState('loading');
   const [employeeData, setEmployeeData] = useState(null);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const appContainerRef = useRef(null);
@@ -71,41 +72,135 @@ const App = () => {
   const [currentUserId, setCurrentUserId] = useState('default_user');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  
-
-  
+  // ⚙️ Generar o recuperar un userId único por navegador (side-effect movido a useEffect)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      if (!localStorage.getItem('userId')) {
+        localStorage.setItem('userId', `${Date.now()}_${Math.floor(Math.random()*1e8)}`);
+      }
+    }
+  }, []);
 
 
   // Inicialización y Autenticación
   useEffect(() => {
-          // Verificar si ya hay un empleado autenticado
-      const savedData = JSON.parse(localStorage.getItem('employeeData'));
-      if (savedData) {
+    // 🔄 SISTEMA DE VERSIONES TEMPORALMENTE DESACTIVADO
+    // const appVersion = '1.1.0'; // 🚀 DEPLOY v1.1.0 - Sistema de autenticación con nombres reales
+    // const savedVersion = localStorage.getItem('appVersion');
+    
+    // if (savedVersion !== appVersion) {
+    //   console.log('🔄 Nueva versión detectada, limpiando autenticación...');
+    //   localStorage.removeItem('employeeData');
+    //   localStorage.removeItem('currentUserId');
+    //   // Limpiar todos los datos de usuario
+    //   Object.keys(localStorage).forEach(key => {
+    //     if (key.startsWith('gymUserData_')) {
+    //       localStorage.removeItem(key);
+    //     }
+    //   });
+    //   localStorage.setItem('appVersion', appVersion);
+    //   setIsAuthenticated(false);
+    //   setCurrentUserId('default_user');
+    //   console.log('✅ Autenticación limpiada, usuario debe hacer login nuevamente');
+    //   return;
+    // }
+    
+    // Verificar si ya hay un empleado autenticado (lecturas seguras)
+    try {
+      const savedDataRaw = localStorage.getItem('employeeData');
+      if (savedDataRaw) {
+        const savedData = JSON.parse(savedDataRaw);
         setEmployeeData(savedData);
         setIsAuthenticated(true);
         setCurrentUserId(savedData.employeeNumber);
       }
+    } catch (e) {
+      console.error('Error leyendo employeeData de localStorage:', e);
+    }
     
-    // Cargar modo oscuro
-    const storedDarkMode = JSON.parse(localStorage.getItem('darkMode'));
-    if (storedDarkMode !== null) {
-      setIsDarkMode(storedDarkMode);
+    // Cargar modo oscuro (lectura segura)
+    try {
+      const storedDarkModeRaw = localStorage.getItem('darkMode');
+      if (storedDarkModeRaw) {
+        setIsDarkMode(JSON.parse(storedDarkModeRaw));
+      }
+    } catch (e) {
+      console.error('Error leyendo darkMode de localStorage:', e);
     }
 
-
-
-    // Inicializar autenticación de Supabase
+    // Inicializar autenticación biométrica (sin Supabase)
     const initAuth = async () => {
-      try {
-        const cleanup = await initializeAuth();
-        console.log('✅ Autenticación de Supabase inicializada');
-        return cleanup;
-      } catch (error) {
-        console.error('❌ Error inicializando autenticación de Supabase:', error);
-        return () => {};
-      } finally {
+      // Verificar si hay datos de empleado en localStorage (autenticación biométrica)
+      const storedEmployeeData = localStorage.getItem('employeeData');
+      const storedUserId = localStorage.getItem('currentUserId');
+      
+      if (storedUserId) {
+        console.log('✅ Usuario ya autenticado con ID:', storedUserId);
+        
+        // Cargar datos del usuario autenticado
+        try {
+          if (storedEmployeeData) {
+            const parsedEmployeeData = JSON.parse(storedEmployeeData); // <- renombrado para no sombrear
+            setEmployeeData(parsedEmployeeData);
+            console.log('✅ employeeData cargado del localStorage:', parsedEmployeeData);
+          } else {
+            console.log('⚠️ No hay employeeData, pero el usuario está autenticado');
+            // Buscar el nombre real del empleado en la base de datos
+            import('./data/employees').then(({ findEmployeeByNumber }) => {
+              const realEmployee = findEmployeeByNumber(storedUserId);
+              const employeeName = realEmployee ? realEmployee.name : `Empleado ${storedUserId}`;
+              
+              const basicEmployeeData = {
+                employeeNumber: storedUserId,
+                employeeName: employeeName,
+                phoneNumber: ''
+              };
+              setEmployeeData(basicEmployeeData);
+              // Guardar en localStorage para futuras sesiones
+              localStorage.setItem('employeeData', JSON.stringify(basicEmployeeData));
+              console.log('✅ Datos del empleado creados con nombre real:', employeeName);
+            }).catch(error => {
+              console.warn('⚠️ No se pudo cargar la base de datos de empleados:', error);
+              // Fallback a nombre genérico
+              const basicEmployeeData = {
+                employeeNumber: storedUserId,
+                employeeName: `Empleado ${storedUserId}`,
+                phoneNumber: ''
+              };
+              setEmployeeData(basicEmployeeData);
+              localStorage.setItem('employeeData', JSON.stringify(basicEmployeeData));
+            });
+          }
+          
+          setCurrentUserId(storedUserId);
+          setIsAuthenticated(true);
+          
+          // Cargar userData si existe
+          const storedUserData = localStorage.getItem(`gymUserData_${storedUserId}`);
+          if (storedUserData) {
+            const parsedUserData = JSON.parse(storedUserData);
+            setUserData(parsedUserData);
+            console.log('✅ userData cargado del localStorage:', parsedUserData);
+          }
+          
+          // SIEMPRE navegar a "Datos de empleado" cuando hay usuario autenticado
+          setCurrentPage('home');
+          console.log('🚀 Navegando a página de inicio (Datos de empleado) para usuario autenticado');
+        } catch (parseError) {
+          console.error('❌ Error parseando datos del empleado:', parseError);
+          // Aún así, ir a "Datos de empleado" si hay usuario autenticado
+          setCurrentPage('home');
+        }
+        
         setAuthLoading(false);
+        return () => {};
       }
+      
+      // Solo ir al login si NO hay usuario autenticado
+      console.log('🔐 No hay usuario autenticado, navegando al login');
+      setCurrentPage('login');
+      setAuthLoading(false);
+      return () => {};
     };
     
     let authCleanup = () => {};
@@ -122,7 +217,12 @@ const App = () => {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('darkMode', JSON.stringify(isDarkMode));
+    // persistencia segura de darkMode
+    try {
+      localStorage.setItem('darkMode', JSON.stringify(isDarkMode));
+    } catch (error) {
+      console.warn('No se pudo guardar darkMode:', error);
+    }
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
     } else {
@@ -135,6 +235,13 @@ const App = () => {
     console.log('App - routineHistory changed:', routineHistory);
     console.log('App - routineHistory length:', routineHistory.length);
   }, [routineHistory]);
+
+  // ✅ Evitar setState durante render: si está autenticado y la página es 'loading', redirigir vía efecto
+  useEffect(() => {
+    if (!authLoading && isAuthenticated && currentPage === 'loading') {
+      setCurrentPage('home');
+    }
+  }, [authLoading, isAuthenticated, currentPage]);
 
   // Funciones para Rutinas
   const calculateDailySummary = (diary) => {
@@ -166,10 +273,10 @@ const App = () => {
     console.log('App - Syncing data for userId:', userId);
     
     try {
-      const storedUserData = JSON.parse(localStorage.getItem(`gymUserData_${userId}`));
-      const storedRoutineHistory = JSON.parse(localStorage.getItem(`gymRoutineHistory_${userId}`)) || [];
-      const storedMeasurementsHistory = JSON.parse(localStorage.getItem(`gymMeasurementsHistory_${userId}`)) || [];
-      const storedFoodDiary = JSON.parse(localStorage.getItem(`gymFoodDiary_${userId}_${new Date().toDateString()}`)) || {};
+      const storedUserData = JSON.parse(localStorage.getItem(`gymUserData_${userId}`) || 'null');
+      const storedRoutineHistory = JSON.parse(localStorage.getItem(`gymRoutineHistory_${userId}`) || '[]');
+      const storedMeasurementsHistory = JSON.parse(localStorage.getItem(`gymMeasurementsHistory_${userId}`) || '[]');
+      const storedFoodDiary = JSON.parse(localStorage.getItem(`gymFoodDiary_${userId}_${new Date().toDateString()}`) || '{}');
 
       console.log('App - Synced data:', {
         userData: storedUserData,
@@ -246,17 +353,51 @@ const App = () => {
   // Función para manejar autenticación exitosa desde la portería
   const handleAuthenticationSuccess = (employeeData) => {
     console.log('🔐 Autenticación exitosa desde portería:', employeeData);
+    console.log('🔍 employeeName recibido:', employeeData.employeeName);
+    console.log('🔍 employeeNumber recibido:', employeeData.employeeNumber);
+    console.log('🔍 employee object recibido:', employeeData.employee);
     
     // Establecer empleado autenticado
+    console.log('🔐 Estableciendo estado de autenticación...');
     setIsAuthenticated(true);
     setCurrentUserId(employeeData.employeeNumber);
+    console.log('✅ Estado establecido - isAuthenticated:', true, 'currentUserId:', employeeData.employeeNumber);
+    
+    // Crear datos del empleado con el nombre real de la base de datos
+    const employeeInfo = {
+      employeeNumber: employeeData.employeeNumber,
+      employeeName: employeeData.employee?.name || employeeData.employeeName || `Empleado ${employeeData.employeeNumber}`,
+      phoneNumber: ''
+    };
     
     // Guardar datos del empleado
-    setEmployeeData(employeeData);
-    localStorage.setItem('employeeData', JSON.stringify(employeeData));
+    setEmployeeData(employeeInfo);
+    localStorage.setItem('employeeData', JSON.stringify(employeeInfo));
     
-    // Navegar a la sección de datos de empleado
-    setCurrentPage('home');
+    // Crear userData automáticamente con el nombre real del empleado
+    if (employeeInfo.employeeName) {
+      console.log('✅ Creando userData con nombre real:', employeeInfo.employeeName);
+      const newUserData = {
+        firstName: employeeInfo.employeeName,
+        lastName: '',
+        age: 25,
+        gender: 'masculino',
+        weight: 70,
+        height: 170,
+        goal: 'general_fitness',
+        bodyType: 'mesomorfo'
+      };
+      console.log('📝 userData creado:', newUserData);
+      setUserData(newUserData);
+      localStorage.setItem(`gymUserData_${employeeData.employeeNumber}`, JSON.stringify(newUserData));
+    } else {
+      console.log('❌ No se pudo obtener el nombre del empleado');
+    }
+    
+    // Navegar al dashboard después del login exitoso para permitir acceso a todas las funciones
+    console.log('🚀 Navegando al Dashboard...');
+    setCurrentPage('dashboard');
+    console.log('✅ Navegación completada - currentPage establecido como:', 'dashboard');
   };
 
   // Funciones para Agendamiento
@@ -266,12 +407,43 @@ const App = () => {
     
     // 🔄 REDIRIGIR AUTOMÁTICAMENTE A "CITAS" Y ABRIR EL CALENDARIO
     console.log('✅ Datos de empleado guardados, redirigiendo a citas...');
-    setCurrentPage('citas');
+    setCurrentPage('schedule'); // <-- antes: 'citas' (no existía en render)
   };
 
   const toggleDarkMode = () => {
     setIsDarkMode((prevMode) => !prevMode);
   };
+
+  // 🧹 Función para limpiar forzadamente la autenticación (útil para testing)
+  const forceLogout = () => {
+    console.log('🧹 Forzando logout y limpieza de datos...');
+    localStorage.removeItem('employeeData');
+    localStorage.removeItem('currentUserId');
+    localStorage.removeItem('appVersion');
+    // Limpiar todos los datos de usuario
+    Object.keys(localStorage).forEach(key => {
+      if (key.startsWith('gymUserData_')) {
+        localStorage.removeItem(key);
+      }
+    });
+    setIsAuthenticated(false);
+    setCurrentUserId('default_user');
+    setCurrentPage('loading');
+    console.log('✅ Logout forzado completado');
+  };
+
+  // 🌐 Exponer función globalmente para uso desde consola
+  React.useEffect(() => {
+    window.forceLogout = forceLogout;
+    return () => {
+      delete window.forceLogout;
+    };
+  }, []);
+
+  // 🔍 Monitorear cambios en currentPage para debugging
+  React.useEffect(() => {
+    console.log('🔄 currentPage cambió a:', currentPage);
+  }, [currentPage]);
 
   
 
@@ -465,7 +637,7 @@ const App = () => {
     localStorage.removeItem('recentFoods');
     setUserData(null);
     setEmployeeData(null);
-    setCurrentPage('dashboard');
+    setCurrentPage('home');
   };
 
   const handleSaveMeasurements = (newMeasurement) => {
@@ -522,19 +694,16 @@ const App = () => {
     setCurrentPage(page);
   };
 
-  // Generar o recuperar un userId único por navegador
-  if (!localStorage.getItem('userId')) {
-    localStorage.setItem('userId', `${Date.now()}_${Math.floor(Math.random()*1e8)}`);
-  }
-
-
-
   // Función para incrementar contador de sección o acción usando localStorage (GLOBAL)
   async function incrementUsageStat(section) {
     try {
       let userId = currentUserId;
       
       if (userId) {
+        // Usar el servicio híbrido que sincroniza con Firestore
+        await incrementHybridUsageStat(section, userId, userData);
+        
+        // También mantener compatibilidad con el servicio local
         await incrementGlobalUsageStat(section, userId);
       }
     } catch (error) {
@@ -549,33 +718,9 @@ const App = () => {
       return <LoadingSpinner />;
     }
     
-    // BLOQUEO PRINCIPAL: Si no hay usuario autenticado, mostrar autenticación biométrica nativa pura
-    if (!isAuthenticated) {
-      return <PureNativeBiometricLogin onLoginSuccess={handleAuthenticationSuccess} onNavigate={handleSecureNavigation} isDarkMode={isDarkMode} />;
-    }
-    
-    
-    
-    // NO forzar onboarding - permitir acceso libre a la aplicación
-    // Los datos se crearán automáticamente cuando sean necesarios
-    
-    // A partir de aquí, el usuario está autenticado y tiene datos completos
-    // Páginas de Agendamiento
-    if (currentPage === 'home') {
-      return <HomeForm onSave={handleSaveEmployeeData} toggleDarkMode={toggleDarkMode} isDarkMode={isDarkMode} onNavigate={handleSecureNavigation} />;
-    }
-    if (currentPage === 'schedule') {
-      return <AppointmentScheduler employeeData={employeeData} isDarkMode={isDarkMode} onNavigate={handleSecureNavigation} />;
-    }
-    if (currentPage === 'myAppointments') {
-      return <MyAppointments employeeData={employeeData} onShowAllAppointments={() => handleSecureNavigation('allAppointmentsTable')} isDarkMode={isDarkMode} />;
-    }
-    if (currentPage === 'allAppointmentsTable') {
-      return <AllAppointmentsTable isDarkMode={isDarkMode} />;
-    }
-
-    // Páginas de Rutinas
+    // NO setState en render. Si está 'loading', solo mostramos spinner; el efecto hará la redirección.
     if (currentPage === 'loading') {
+      // Si el usuario está autenticado, ir a "Datos de empleado" (migrado a useEffect arriba)
       return <LoadingSpinner />;
     }
 
@@ -603,6 +748,8 @@ const App = () => {
         localStorage.setItem(`gymUserData_${userId}`, JSON.stringify(defaultUserData));
       }
       
+      console.log('🏠 Dashboard - userData:', userData);
+      console.log('🏠 Dashboard - userName que se mostrará:', userData?.firstName || `Empleado ${currentUserId}`);
       return (
         <DashboardWelcomeCard
           userName={userData?.firstName || `Empleado ${currentUserId}`}
@@ -612,12 +759,43 @@ const App = () => {
         />
       );
     }
+
+    // Páginas de Agendamiento
+    if (currentPage === 'home') {
+      return <HomeForm 
+        onSave={handleSaveEmployeeData} 
+        toggleDarkMode={toggleDarkMode} 
+        isDarkMode={isDarkMode} 
+        onNavigate={handleSecureNavigation}
+        employeeData={employeeData}
+        userData={userData}
+      />;
+    }
+    if (currentPage === 'schedule') {
+      return <AppointmentScheduler employeeData={employeeData} isDarkMode={isDarkMode} onNavigate={handleSecureNavigation} />;
+    }
+    if (currentPage === 'myAppointments') {
+      return <MyAppointments employeeData={employeeData} onShowAllAppointments={() => handleSecureNavigation('allAppointmentsTable')} isDarkMode={isDarkMode} />;
+    }
+    if (currentPage === 'allAppointmentsTable') {
+      return <AllAppointmentsTable isDarkMode={isDarkMode} />;
+    }
+
     if (currentPage === 'routine') {
       incrementUsageStat('rutinas');
       return <RoutineDisplay routine={currentRoutine} onFinishRoutine={handleFinishRoutine} />;
     }
     if (currentPage === 'customize') {
       return <CustomizeWorkout onStartCustomRoutine={handleStartCustomRoutine} onNavigate={handleSecureNavigation} />;
+    }
+    if (currentPage === 'routines') {
+      incrementUsageStat('rutinas');
+      return <RoutinesPage 
+        onNavigate={handleSecureNavigation} 
+        onStartRoutine={handleStartRoutine}
+        userData={userData}
+        currentUserId={currentUserId}
+      />;
     }
 
     if (currentPage === 'history') {
@@ -648,6 +826,12 @@ const App = () => {
     }
     if (currentPage === 'statistics') {
       return <StatisticsPage onNavigate={handleSecureNavigation} />;
+    }
+    if (currentPage === 'firestore-test') {
+      return <FirestoreConnectionTest />;
+    }
+    if (currentPage === 'firebase-basic-test') {
+      return <FirebaseBasicTest />;
     }
     if (currentPage === 'measurements') {
       incrementUsageStat('medidas');
@@ -682,15 +866,19 @@ const App = () => {
       return <HealthyRunnerGame />;
     }
 
-    if (currentPage === 'supabaseTest') {
-      return <SupabaseTest />;
-    }
+    // if (currentPage === 'supabaseTest') {
+    //   return <SupabaseTest />;
+    // }
     if (currentPage === 'calendarTest') {
       return <CalendarConnectionTest />;
     }
-    if (currentPage === 'firebaseTest') {
-      return <FirebaseTest />;
-    }
+          if (currentPage === 'firebaseTest') {
+        return <FirebaseTest />;
+      }
+
+      if (currentPage === 'hybrid-demo') {
+        return <HybridSystemDemo onNavigate={handleSecureNavigation} />;
+      }
 
     // Página por defecto - ir al dashboard si el usuario está autenticado
     return (
@@ -704,7 +892,7 @@ const App = () => {
   };
 
   // Determinar si estamos en la sección de rutinas (incluye agendamiento)
-  const isRoutinesSection = ['loading', 'onboarding', 'dashboard', 'routine', 'history', 'profile', 'statistics', 'measurements', 'measurementsHistory', 'foodDiary', 'foodDiarySummary', 'schedule', 'myAppointments', 'allAppointmentsTable', 'healthyRunner', 'calendarTest'].includes(currentPage);
+  const isRoutinesSection = ['loading', 'onboarding', 'dashboard', 'routine', 'routines', 'history', 'profile', 'statistics', 'measurements', 'measurementsHistory', 'foodDiary', 'foodDiarySummary', 'schedule', 'myAppointments', 'allAppointmentsTable', 'healthyRunner', 'calendarTest'].includes(currentPage);
 
   console.log('App - currentPage:', currentPage);
   console.log('App - isRoutinesSection:', isRoutinesSection);
@@ -733,8 +921,8 @@ const App = () => {
             <span className="text-white">r</span>
           </h1>
         </div>
-        {/* Logo adicional en esquina inferior izquierda */}
-        <div className="fixed bottom-1/4 left-1/4 opacity-3 transform -rotate-12 scale-100 z-0 pointer-events-none">
+        {/* Logo adicional en esquina inferior izquierda (opacity-3 -> opacity-5) */}
+        <div className="fixed bottom-1/4 left-1/4 opacity-5 transform -rotate-12 scale-100 z-0 pointer-events-none">
           <h1 className="text-6xl font-bold">
             <span className="text-white">G</span>
             <span className="text-white">y</span>
@@ -790,8 +978,8 @@ const App = () => {
           <span className="text-white">r</span>
         </h1>
       </div>
-      {/* Logo adicional en esquina inferior izquierda */}
-      <div className="fixed bottom-1/4 left-1/4 opacity-3 transform -rotate-12 scale-100 z-0 pointer-events-none">
+      {/* Logo adicional en esquina inferior izquierda (opacity-3 -> opacity-5) */}
+      <div className="fixed bottom-1/4 left-1/4 opacity-5 transform -rotate-12 scale-100 z-0 pointer-events-none">
         <h1 className="text-8xl font-bold">
           <span className="text-white">G</span>
           <span className="text-white">y</span>
@@ -840,13 +1028,13 @@ const App = () => {
 
 
 
-      {/* Russelo 2.0 - Solo visible cuando el usuario está autenticado */}
-      {isAuthenticated && (
+      {/* Russelo 2.0 - ELIMINADO - Asistente virtual removido */}
+      {/* {isAuthenticated && (
         <AIAssistant 
           isVisible={userData && currentPage !== 'onboarding'} 
           isDarkMode={isDarkMode}
         />
-      )}
+      )} */}
     </div>
   );
 };

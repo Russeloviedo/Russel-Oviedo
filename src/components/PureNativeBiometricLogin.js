@@ -6,12 +6,13 @@ import {
   saveBiometricRegistration, 
   getBiometricRegistration, 
   // clearBiometricRegistration, // si lo necesitas, descomenta y úsalo
-  validateEmployeeNumber 
+  validateEmployeeLogin
 } from '../utils/biometricUtils';
 import SecretAppointmentsManager from './SecretAppointmentsManager';
 
 const PureNativeBiometricLogin = ({ onLoginSuccess, isDarkMode }) => {
   const [employeeNumber, setEmployeeNumber] = useState('');
+  const [hireDate, setHireDate] = useState('');
   const [isBiometricSupported, setIsBiometricSupported] = useState(false);
   const [biometricDetails, setBiometricDetails] = useState({});
   const [isRegistered, setIsRegistered] = useState(false);
@@ -62,7 +63,7 @@ const PureNativeBiometricLogin = ({ onLoginSuccess, isDarkMode }) => {
   };
 
   const handleContinue = () => {
-    const result = validateEmployeeNumber(employeeNumber);
+    const result = validateEmployeeLogin(employeeNumber, hireDate);
     if (!result.valid) {
       setError(result.error);
       return;
@@ -114,7 +115,7 @@ const PureNativeBiometricLogin = ({ onLoginSuccess, isDarkMode }) => {
 
 
   const registerBiometric = async () => {
-    const v = validateEmployeeNumber(employeeNumber);
+    const v = validateEmployeeLogin(employeeNumber, hireDate);
     if (!v.valid) {
       setError(v.error);
       return;
@@ -137,7 +138,7 @@ const PureNativeBiometricLogin = ({ onLoginSuccess, isDarkMode }) => {
           setStep('success');
 
           setTimeout(() => {
-            onLoginSuccess({ employeeNumber });
+            onLoginSuccess({ employeeNumber, employee: v.employee });
           }, 1500);
         } else {
           setError('Error al guardar registro: ' + (saveResult.error || 'Desconocido'));
@@ -171,7 +172,8 @@ const PureNativeBiometricLogin = ({ onLoginSuccess, isDarkMode }) => {
         setStep('success');
 
         setTimeout(() => {
-          onLoginSuccess({ employeeNumber });
+          const employee = validateEmployeeLogin(employeeNumber, hireDate).employee;
+          onLoginSuccess({ employeeNumber, employee });
         }, 1000);
       } else {
         console.log('❌ Error en autenticación:', result);
@@ -189,6 +191,7 @@ const PureNativeBiometricLogin = ({ onLoginSuccess, isDarkMode }) => {
     setStep('input');
     setError('');
     setSuccess('');
+    setHireDate('');
   };
 
   // Renderizado del paso de entrada
@@ -294,18 +297,43 @@ const PureNativeBiometricLogin = ({ onLoginSuccess, isDarkMode }) => {
                 </div>
               </div>
             </div>
+
+            <div className="relative">
+              <label className={`block text-sm font-bold mb-3 ${
+                isDarkMode ? 'text-gray-100' : 'text-gray-700'
+              }`}>
+                Fecha de Ingreso
+                <span className="text-xs font-normal text-gray-500 ml-2">(Selecciona la fecha de tu ingreso a la empresa)</span>
+              </label>
+              <div className="relative">
+                <input
+                  type="date"
+                  value={hireDate}
+                  onChange={(e) => setHireDate(e.target.value)}
+                  className={`w-full px-6 py-4 text-lg border-2 rounded-2xl focus:outline-none focus:ring-4 transition-all duration-300 ${
+                    isDarkMode 
+                      ? 'bg-gray-800/50 border-gray-600 text-white focus:ring-purple-500/30 focus:border-purple-400' 
+                      : 'bg-white/80 border-gray-300 text-gray-800 focus:ring-blue-500/30 focus:border-blue-400'
+                  }`}
+                  required
+                />
+                <div className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400">
+                  📅
+                </div>
+              </div>
+            </div>
             
             <button
               onClick={handleContinue}
-              disabled={!employeeNumber || isAuthenticating}
+              disabled={!employeeNumber || !hireDate || isAuthenticating}
               className={`w-full py-4 px-8 rounded-2xl font-bold text-lg transition-all duration-300 transform ${
-                !employeeNumber || isAuthenticating
+                !employeeNumber || !hireDate || isAuthenticating
                   ? 'bg-gray-400 cursor-not-allowed scale-95'
                   : 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-2xl hover:shadow-blue-500/50 hover:scale-105 active:scale-95'
               }`}
             >
-              {!employeeNumber || isAuthenticating ? (
-                'Ingresa tu número'
+              {!employeeNumber || !hireDate || isAuthenticating ? (
+                'Completa ambos campos'
               ) : (
                 <span className="flex items-center justify-center">
                   <span className="mr-2">🚀</span>
@@ -368,6 +396,16 @@ const PureNativeBiometricLogin = ({ onLoginSuccess, isDarkMode }) => {
             <h2 className="text-3xl font-black mb-3 bg-gradient-to-r from-green-600 to-blue-600 bg-clip-text text-transparent">
               Empleado {employeeNumber}
             </h2>
+            {(() => {
+              const employee = validateEmployeeLogin(employeeNumber, hireDate).employee;
+              return employee ? (
+                <p className={`text-lg font-semibold mb-2 ${
+                  isDarkMode ? 'text-gray-100' : 'text-gray-700'
+                }`}>
+                  {employee.name}
+                </p>
+              ) : null;
+            })()}
             <p className={`text-lg font-semibold mb-2 ${
               isDarkMode ? 'text-gray-100' : 'text-gray-700'
             }`}>

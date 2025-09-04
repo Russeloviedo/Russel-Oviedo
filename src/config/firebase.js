@@ -37,7 +37,9 @@ export { db, auth, analytics };
 export const checkConnectivity = async () => {
   try {
     // Intentar una operación simple para verificar conectividad
-    const testDoc = doc(db, '_test_connection', 'test');
+    const { doc, getDoc } = await import('firebase/firestore');
+    const instances = await getFirebaseInstances();
+    const testDoc = doc(instances.db, '_test_connection', 'test');
     await getDoc(testDoc);
     console.log('✅ Conexión a Firestore establecida correctamente');
     return true;

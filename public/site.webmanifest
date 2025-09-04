@@ -31,5 +31,8 @@
   "background_color": "#ffffff",
   "display": "standalone",
   "start_url": ".",
-  "scope": "/"
+  "scope": "/",
+  "orientation": "portrait",
+  "categories": ["health", "fitness", "lifestyle"],
+  "lang": "es"
 }

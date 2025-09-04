@@ -3,8 +3,8 @@ import React from 'react';
 const NavigationMenu = ({ currentPage, onNavigate }) => {
   const navItems = [
     { 
-      name: 'Inicio', 
-      page: 'dashboard',
+      name: 'RUTINAS', 
+      page: 'routines',
       icon: '🏠',
       gradient: 'from-green-500 to-emerald-500'
     },

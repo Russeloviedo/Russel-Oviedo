@@ -1,22 +1,63 @@
-// Configuración CORS para desarrollo local
-// Este archivo ayuda a resolver problemas de CORS en desarrollo
-
-console.log('🔧 Configuración CORS para desarrollo local cargada');
-
-// Configurar Firebase para desarrollo local
-if (window.location.hostname === 'localhost') {
-  // Deshabilitar credenciales automáticas para desarrollo
-  window.__FIREBASE_DISABLE_CREDENTIALS__ = true;
+// Configuración CORS para Firebase
+(function() {
+  'use strict';
   
-  console.log('🌐 Modo desarrollo detectado - CORS configurado');
-}
-
-// Función para verificar configuración CORS
-window.checkCORSConfig = () => {
-  console.log('🔍 Verificando configuración CORS...');
-  console.log('• Hostname:', window.location.hostname);
-  console.log('• Puerto:', window.location.port);
-  console.log('• Protocolo:', window.location.protocol);
+  console.log('🔧 Configurando CORS para Firebase...');
+  
+  // Configurar Firebase para desarrollo local
+  if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    console.log('🏠 Entorno de desarrollo detectado');
+    window.__FIREBASE_DISABLE_CREDENTIALS__ = true;
+  }
+  
+  // Configurar para producción
+  if (window.location.hostname === 'gymhunterapp.web.app') {
+    console.log('🌐 Entorno de producción detectado');
+    // Configurar CORS específico para producción
+    window.__FIREBASE_CORS_CONFIG__ = {
+      allowCredentials: false,
+      allowOrigin: 'https://gymhunterapp.web.app'
+    };
+  }
+  
+  // Interceptar solicitudes de Firebase para configurar CORS
+  if (window.fetch) {
+    const originalFetch = window.fetch;
+    window.fetch = function(url, options = {}) {
+      // Si es una solicitud a Firebase, configurar CORS
+      if (url.includes('firestore.googleapis.com') || url.includes('firebaseapp.com')) {
+        options.mode = 'cors';
+        options.credentials = 'omit'; // No enviar credenciales automáticamente
+        
+        // Agregar headers CORS si no existen
+        if (!options.headers) {
+          options.headers = {};
+        }
+        
+        options.headers['Content-Type'] = 'application/json';
+      }
+      
+      return originalFetch(url, options);
+    };
+    console.log('✅ Fetch interceptado para configurar CORS en Firebase');
+  }
+  
+  // Configurar XMLHttpRequest también
+  if (window.XMLHttpRequest) {
+    const originalOpen = window.XMLHttpRequest.prototype.open;
+    window.XMLHttpRequest.prototype.open = function(method, url, ...args) {
+      // Si es una solicitud a Firebase, configurar CORS
+      if (url.includes('firestore.googleapis.com') || url.includes('firebaseapp.com')) {
+        this.withCredentials = false; // No enviar credenciales
+      }
+      return originalOpen.call(this, method, url, ...args);
+    };
+    console.log('✅ XMLHttpRequest interceptado para configurar CORS en Firebase');
+  }
+  
+  console.log('✅ Configuración CORS completada');
   console.log('• Credenciales deshabilitadas:', window.__FIREBASE_DISABLE_CREDENTIALS__);
-};
+  console.log('• Configuración CORS:', window.__FIREBASE_CORS_CONFIG__);
+  
+})();
 

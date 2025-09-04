@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 
 const RoutineHistory = ({ history, onGoHome }) => {
-  // Navegación a inicio
+  // Navegación a RUTINAS
   const goToHome = () => {
     if (onGoHome) {
       onGoHome();

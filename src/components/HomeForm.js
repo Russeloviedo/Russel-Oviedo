@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-const HomeForm = ({ onSave, toggleDarkMode, isDarkMode, onNavigate }) => {
+const HomeForm = ({ onSave, toggleDarkMode, isDarkMode, onNavigate, employeeData, userData }) => {
   const [fullName, setFullName] = useState('');
   const [employeeNumber, setEmployeeNumber] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -9,13 +9,25 @@ const HomeForm = ({ onSave, toggleDarkMode, isDarkMode, onNavigate }) => {
   const [validationError, setValidationError] = useState('');
 
   useEffect(() => {
-    const savedData = JSON.parse(localStorage.getItem('employeeData'));
-    if (savedData) {
-      setFullName(savedData.fullName || '');
-      setEmployeeNumber(savedData.employeeNumber || '');
-      setPhoneNumber(savedData.phoneNumber || '');
+    // Priorizar datos del empleado autenticado
+    if (employeeData && employeeData.employeeName) {
+      setFullName(employeeData.employeeName);
+      setEmployeeNumber(employeeData.employeeNumber || '');
+      setPhoneNumber(employeeData.phoneNumber || '');
+    } else if (userData && userData.firstName) {
+      setFullName(userData.firstName);
+      setEmployeeNumber(userData.employeeNumber || '');
+      setPhoneNumber(userData.phoneNumber || '');
+    } else {
+      // Fallback a datos guardados en localStorage
+      const savedData = JSON.parse(localStorage.getItem('employeeData'));
+      if (savedData) {
+        setFullName(savedData.fullName || '');
+        setEmployeeNumber(savedData.employeeNumber || '');
+        setPhoneNumber(savedData.phoneNumber || '');
+      }
     }
-  }, []);
+  }, [employeeData, userData]);
 
   const handleSave = () => {
     setValidationError('');
@@ -48,7 +60,9 @@ const HomeForm = ({ onSave, toggleDarkMode, isDarkMode, onNavigate }) => {
         style={{ display: 'block', margin: '32px auto 16px auto', height: 'auto' }}
       />
       <div className={`relative p-6 rounded-2xl shadow-lg max-w-md mx-auto mt-8 animate-slide-in ${isDarkMode ? 'glass-effect-dark text-white' : 'glass-effect text-gray-800'}`}>
-      <h2 className="text-2xl font-semibold mb-6 text-center">Datos del Empleado</h2>
+      <h2 className="text-2xl font-semibold mb-6 text-center">
+        {employeeData?.employeeName ? `Bienvenido, ${employeeData.employeeName}` : 'Datos del Empleado'}
+      </h2>
       
       <div className="mb-4">
         <label htmlFor="fullName" className="block text-sm font-medium mb-2">

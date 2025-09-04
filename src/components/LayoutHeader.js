@@ -126,7 +126,7 @@ const LayoutHeader = ({ currentPage, onNavigate, isDarkMode, employeeData }) => 
             // Botones para sección de agendamiento
             <>
               <button onClick={() => handleClick('home')} className={buttonClass('home')}>
-                Inicio
+                Datos de empleado
               </button>
               <button onClick={handleCalendarClick} className="py-2 px-4 rounded-lg font-semibold transition-colors duration-200 bg-green-500 text-white hover:bg-green-600 shadow-md">
                 Citas
@@ -135,36 +135,24 @@ const LayoutHeader = ({ currentPage, onNavigate, isDarkMode, employeeData }) => 
                 Ver Citas
               </button>
 
-              <button onClick={() => handleClick('dashboard')} className="py-2 px-4 rounded-lg font-semibold transition-colors duration-200 bg-orange-500 text-white hover:bg-orange-600 shadow-md">
+              <button onClick={() => handleClick('routines')} className="py-2 px-4 rounded-lg font-semibold transition-colors duration-200 bg-orange-500 text-white hover:bg-orange-600 shadow-md">
                 Rutinas
               </button>
-              <button onClick={() => handleClick('firebaseTest')} className="py-2 px-4 rounded-lg font-semibold transition-colors duration-200 bg-red-500 text-white hover:bg-red-600 shadow-md">
-                🔥 Probar Firebase
-              </button>
+
+              {/* Botón del sistema híbrido */}
+                        <button onClick={() => handleClick('hybrid-demo')} className="py-2 px-4 rounded-lg font-semibold transition-colors duration-200 bg-purple-500 text-white hover:bg-purple-600 shadow-md">
+            🔄 Sistema Híbrido
+          </button>
+
             </>
           ) : (
-            // Botones para sección de rutinas
+            // Botones para sección de rutinas (simplificados)
             <>
-              <button onClick={() => handleClick('dashboard')} className={buttonClass('dashboard')}>
-                Dashboard
-              </button>
-              <button onClick={() => handleClick('routine')} className={buttonClass('routine')}>
-                Mi Rutina
-              </button>
-              <button onClick={() => handleClick('history')} className={buttonClass('history')}>
-                Historial
-              </button>
-              <button onClick={() => handleClick('profile')} className={buttonClass('profile')}>
-                Perfil
-              </button>
-              <button onClick={() => handleClick('home')} className="py-2 px-4 rounded-lg font-semibold transition-colors duration-200 bg-orange-500 text-white hover:bg-orange-600 shadow-md">
-                ← Agendar Citas
-              </button>
-              <button onClick={() => handleClick('firebaseTest')} className="py-2 px-4 rounded-lg font-semibold transition-colors duration-200 bg-red-500 text-white hover:bg-red-600 shadow-md">
-                🔥 Probar Firebase
-              </button>
+              {/* Botón de agendar citas removido - solo se puede continuar a través de Gym Hunter Mexico */}
             </>
           )}
+          
+          {/* Botones removidos - solo se puede continuar a través de Gym Hunter Mexico */}
         </nav>
       </header>
       

@@ -42,8 +42,15 @@ class FirebaseInitService {
       this.app = initializeApp(firebaseConfig);
       console.log('✅ App de Firebase inicializada');
       
-      // 2. Inicializar Firestore
+      // 2. Inicializar Firestore con configuración CORS
       this.db = getFirestore(this.app);
+      
+      // Configurar Firestore para evitar problemas de CORS
+      if (typeof window !== 'undefined') {
+        // En el navegador, configurar para no enviar credenciales automáticamente
+        console.log('🌐 Configurando Firestore para evitar problemas de CORS...');
+      }
+      
       console.log('✅ Firestore inicializado');
       
       // 3. Configurar persistencia ANTES de cualquier operación

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getAllCalendarAppointments, syncLocalAppointmentsWithSupabase } from '../services/calendarAppointmentService';
+import { getAllCalendarAppointments, manualSync } from '../services/hybridAppointmentService';
 
 const AllAppointmentsTable = ({ onClose, isDarkMode }) => {
   const [appointments, setAppointments] = useState([]);
@@ -41,11 +41,11 @@ const AllAppointmentsTable = ({ onClose, isDarkMode }) => {
       setSyncStatus('syncing');
       console.log('🔄 Iniciando sincronización...');
       
-      const result = await syncLocalAppointmentsWithSupabase();
+      const result = await manualSync();
       
       if (result.success) {
         setSyncStatus('success');
-        console.log(`✅ Sincronización completada: ${result.synced}/${result.total} citas sincronizadas`);
+        console.log(`✅ Sincronización completada: ${result.syncedCount} citas sincronizadas`);
         
         // Recargar citas después de la sincronización
         setTimeout(() => {

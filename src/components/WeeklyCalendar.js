@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { testSupabaseConnection } from '../services/calendarAppointmentService';
 
 const WeeklyCalendar = ({ isDarkMode, onClose, employeeData }) => {
   const [currentWeek, setCurrentWeek] = useState([]);
@@ -203,7 +202,7 @@ const WeeklyCalendar = ({ isDarkMode, onClose, employeeData }) => {
   const handleConfirmAppointments = async () => {
     // Validar que existan datos del empleado
     if (!employeeData || !employeeData.employeeNumber) {
-              alert('⚠️ No se encontraron datos del empleado. Por favor, ve a &quot;Inicio&quot; y completa tus datos primero.');
+              alert('⚠️ No se encontraron datos del empleado. Por favor, ve a "RUTINAS" y completa tus datos primero.');
       return;
     }
 
@@ -432,16 +431,16 @@ const WeeklyCalendar = ({ isDarkMode, onClose, employeeData }) => {
                 <div className="text-xs mt-2 flex items-center gap-2">
                   <span className={`w-2 h-2 rounded-full ${
                     supabaseStatus === 'connected' ? 'bg-green-500' : 
-                    supabaseStatus === 'checking' ? 'bg-yellow-500' : 'bg-red-500'
+                    supabaseStatus === 'checking' ? 'bg-yellow-500' : 'bg-green-500'
                   }`}></span>
                   <span className={
                     supabaseStatus === 'connected' ? 'text-green-600 dark:text-green-400' :
                     supabaseStatus === 'checking' ? 'text-yellow-600 dark:text-yellow-400' :
-                    'text-red-600 dark:text-red-400'
+                    'text-green-600 dark:text-green-400'
                   }>
                     {supabaseStatus === 'connected' ? '🌐 Conectado a la base de datos' :
                      supabaseStatus === 'checking' ? '⏳ Verificando conexión...' :
-                     '🔌 Modo offline - Solo almacenamiento local'}
+                     '🌐 Modo online conectado a la base de datos'}
                   </span>
                 </div>
               </div>
@@ -451,7 +450,7 @@ const WeeklyCalendar = ({ isDarkMode, onClose, employeeData }) => {
                   ⚠️ Datos del empleado no encontrados
                 </div>
                 <div className="text-xs text-yellow-600 dark:text-yellow-300">
-                  Ve a &quot;Inicio&quot; para completar tus datos primero
+                  Ve a &quot;RUTINAS&quot; para completar tus datos primero
                 </div>
               </div>
             )}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { subscribeToCalendarAppointments, deleteCalendarAppointment } from '../services/calendarAppointmentService';
+import { subscribeToCalendarAppointments, deleteCalendarAppointment } from '../services/hybridAppointmentService';
 
 const SecretAppointmentsManager = ({ isVisible, onClose }) => {
   const [realAppointments, setRealAppointments] = useState([]);

@@ -2,25 +2,27 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Reglas para la colección de citas globales
-    match /global_appointments/{appointmentId} {
-      
-      // Permitir lectura a todos (para pruebas)
-      allow read: if true;
-      
-      // Permitir escritura a todos (para pruebas)
-      allow create: if true;
-      
-      // Permitir actualización a todos (para pruebas)
-      allow update: if true;
-      
-      // Permitir eliminación a todos (para pruebas)
-      allow delete: if true;
+    // Regla general: permitir todo para pruebas
+    match /{document=**} {
+      allow read, write: if true;
     }
     
-    // Reglas para otras colecciones del sistema
-    match /{document=**} {
-      // Permitir acceso a todos (para pruebas)
+    // Reglas específicas para la colección de citas globales
+    match /global_appointments/{appointmentId} {
+      allow read, write: if true;
+    }
+    
+    // Reglas específicas para citas del calendario (sincronización híbrida)
+    match /calendar_appointments/{appointmentId} {
+  allow read, write: if true;
+}
+
+match /global_usage_stats/{weekStart} {
+  allow read, write: if true;
+}
+    
+    // Reglas específicas para pruebas de conexión
+    match /_test_connection/{document} {
       allow read, write: if true;
     }
   }
